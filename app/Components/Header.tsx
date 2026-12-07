@@ -98,16 +98,15 @@ export default function Header() {
       <div className="border-b border-[#d9ddd4]">
         <div className="mx-auto flex h-[66px] max-w-[1500px] items-center justify-between px-4 sm:h-[88px] sm:px-8">
           <Link
-            href="/"
-            className="shrink-0 transition duration-300 hover:opacity-75"
-          >
-            <img
-              src="/velora-logo.png"
-              alt="VELORA"
-              className="h-auto w-[85px] brightness-[0.35] contrast-[1.3] sm:w-[125px] md:w-[145px]"
-            />
-          </Link>
-
+  href="/"
+  className="flex h-[76px] w-[115px] shrink-0 items-center justify-center transition duration-300 hover:opacity-80 sm:h-[88px] sm:w-[135px] md:w-[150px]"
+>
+  <img
+    src="/muskcrave-logo.png"
+    alt="MuskCrave"
+    className="h-full w-full object-contain"
+  />
+</Link>
           <div className="flex shrink-0 items-center gap-[12px] sm:gap-6">
             <button
               type="button"
