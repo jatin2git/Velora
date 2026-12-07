@@ -84,7 +84,7 @@ export default function Header() {
         <div className="announcement-track">
           {[1, 2].map((group) => (
             <div className="announcement-group" key={group}>
-              {announcements.map((message, index) => (
+              {announcements.map((message) => (
                 <span key={`${group}-${message}`}>
                   {message}
                   <span className="announcement-star">✦</span>
@@ -96,18 +96,22 @@ export default function Header() {
       </div>
 
       <div className="border-b border-[#d9ddd4]">
-        <div className="mx-auto flex h-[66px] max-w-[1500px] items-center justify-between px-4 sm:h-[88px] sm:px-8">
+        <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between gap-2 px-4 sm:h-[94px] sm:px-8 md:px-10">
+
           <Link
-  href="/"
-  className="flex h-[76px] w-[115px] shrink-0 items-center justify-center transition duration-300 hover:opacity-80 sm:h-[88px] sm:w-[135px] md:w-[150px]"
->
-  <img
-    src="/muskcrave-logo.png"
-    alt="MuskCrave"
-    className="h-full w-full object-contain"
-  />
-</Link>
-          <div className="flex shrink-0 items-center gap-[12px] sm:gap-6">
+            href="/"
+            aria-label="MuskCrave Home"
+            className="flex h-[70px] w-[100px] shrink-0 items-center justify-center sm:h-[84px] sm:w-[120px] md:w-[135px]"
+          >
+            <img
+              src="/muskcrave-logo.png"
+              alt="MuskCrave"
+              className="block max-h-full max-w-full object-contain"
+            />
+          </Link>
+
+          <div className="flex shrink-0 items-center gap-3 sm:gap-5 md:gap-6">
+
             <button
               type="button"
               aria-label="Search"
@@ -157,6 +161,7 @@ export default function Header() {
                 <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
               </svg>
             </Link>
+
           </div>
         </div>
       </div>
