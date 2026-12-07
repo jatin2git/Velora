@@ -17,6 +17,7 @@ export default function ProductPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState("");
+  const [added, setAdded] = useState(false);
 
   useEffect(() => {
     async function loadProduct() {
@@ -72,22 +73,27 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product || product.stock <= 0) return;
+
     addToCart(product);
-    router.push("/cart");
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1800);
   };
 
   const handleBuyNow = () => {
     if (!product || product.stock <= 0) return;
+
     addToCart(product);
     router.push("/checkout");
   };
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#f5f3ed] text-[#292820]">
+      <main className="min-h-screen bg-[#faf9f6] text-[#292820]">
         <Header />
-        <div className="flex min-h-[60vh] items-center justify-center text-sm text-[#81786d]">
-          Loading product...
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <p className="text-xs tracking-[0.2em] text-[#81786d]">
+            LOADING COLLECTION...
+          </p>
         </div>
       </main>
     );
@@ -95,12 +101,12 @@ export default function ProductPage() {
 
   if (!product) {
     return (
-      <main className="min-h-screen bg-[#f5f3ed] text-[#292820]">
+      <main className="min-h-screen bg-[#faf9f6] text-[#292820]">
         <Header />
         <section className="flex min-h-[60vh] items-center justify-center px-6 text-center">
           <div>
             <p className="text-xs tracking-[0.35em] text-[#a17a43]">
-              MuskCrave
+              MUSKCRAVE
             </p>
             <h1 className="mt-4 font-serif text-4xl sm:text-5xl">
               Product Not Found
@@ -126,6 +132,13 @@ export default function ProductPage() {
       ? [product.image]
       : [];
 
+  const galleryImages = selectedImage
+    ? [
+        selectedImage,
+        ...productImages.filter((image) => image !== selectedImage),
+      ]
+    : productImages;
+
   const mrp = Number(product.mrp || 0);
   const sellingPrice = Number(product.price || 0);
   const hasDiscount = mrp > sellingPrice && mrp > 0;
@@ -146,97 +159,125 @@ export default function ProductPage() {
   const backLink = categoryLinks[product.category] || "/";
 
   return (
-    <main className="min-h-screen bg-[#f5f3ed] text-[#292820]">
+    <main className="min-h-screen bg-[#faf9f6] text-[#292820]">
       <Header />
 
-      <section className="mx-auto max-w-[1400px] px-5 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
-        <div className="mb-8">
+      <section className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 sm:py-9 lg:px-12 lg:py-10">
+
+        <div className="mb-7 flex items-center justify-between">
           <Link
             href={backLink}
-            className="text-xs text-[#81786d] transition hover:text-[#a17a43]"
+            className="text-[11px] tracking-wide text-[#81786d] transition hover:text-[#a17a43]"
           >
             ← Back to Collection
           </Link>
+
+          <p className="hidden text-[9px] tracking-[0.2em] text-[#a17a43] sm:block">
+            MUSKCRAVE / THE ART OF TEXTILES
+          </p>
         </div>
 
-        <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
-          {/* PRODUCT IMAGES */}
+        <div className="grid items-start gap-8 lg:grid-cols-[1.35fr_0.9fr] lg:gap-12 xl:gap-16">
 
-          <div>
-            <div className="relative aspect-[4/5] overflow-hidden rounded-sm bg-[#ebe7df]">
-              {selectedImage ? (
-                <img
-                  src={selectedImage}
-                  alt={product.name}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <p className="font-serif text-6xl tracking-widest text-[#b8aea2]">
-                    MuskCrave
-                  </p>
-                </div>
-              )}
+          {/* PRODUCT IMAGE GALLERY */}
 
-              {hasDiscount && (
-                <div className="absolute left-4 top-4 bg-[#b88d50] px-3 py-2 text-[10px] font-medium tracking-wider text-white">
-                  {discountPercentage}% OFF
-                </div>
-              )}
-            </div>
+          <div className="min-w-0">
 
-            {productImages.length > 1 && (
-              <div className="mt-4 flex flex-wrap gap-3">
-                {productImages.map((image, index) => (
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+              {galleryImages.length > 0 ? (
+                galleryImages.map((image, index) => (
                   <button
-                    key={index}
+                    key={`${image}-${index}`}
                     type="button"
                     onClick={() => setSelectedImage(image)}
-                    className={`h-20 w-20 overflow-hidden border transition sm:h-24 sm:w-24 ${
+                    aria-label={`Select product image ${index + 1}`}
+                    className={`group relative aspect-square overflow-hidden rounded-xl bg-[#eeeae2] text-left ${
                       selectedImage === image
-                        ? "border-[#a17a43]"
-                        : "border-[#e1dbd0] hover:border-[#a17a43]"
+                        ? "ring-1 ring-[#a17a43] ring-offset-2 ring-offset-[#faf9f6]"
+                        : ""
                     }`}
                   >
                     <img
                       src={image}
-                      alt={`${product.name} ${index + 1}`}
-                      className="h-full w-full object-cover"
+                      alt={`${product.name} view ${index + 1}`}
+                      loading={index < 2 ? "eager" : "lazy"}
+                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                     />
+
+                    {index === 0 && hasDiscount && (
+                      <span className="absolute left-3 top-3 bg-[#292820] px-3 py-1.5 text-[9px] tracking-wider text-white">
+                        {discountPercentage}% OFF
+                      </span>
+                    )}
                   </button>
-                ))}
-              </div>
-            )}
+                ))
+              ) : (
+                <div className="col-span-2 flex aspect-[4/3] items-center justify-center rounded-xl bg-[#eeeae2]">
+                  <p className="font-serif text-3xl tracking-widest text-[#b8aea2]">
+                    MuskCrave
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between border-t border-[#e8e1d6] pt-4">
+              <p className="text-[9px] tracking-[0.2em] text-[#81786d]">
+                PRODUCT GALLERY
+              </p>
+              <p className="text-[10px] text-[#81786d]">
+                {productImages.length} IMAGES
+              </p>
+            </div>
           </div>
 
           {/* PRODUCT INFORMATION */}
 
           <div className="lg:sticky lg:top-24">
-            <p className="text-[10px] font-medium tracking-[0.3em] text-[#a17a43]">
-              MuskCrave COLLECTION
+
+            <p className="text-[10px] font-medium tracking-[0.28em] text-[#a17a43]">
+              MUSKCRAVE COLLECTION
             </p>
 
-            <h1 className="mt-4 font-serif text-3xl leading-snug text-[#292820] sm:text-4xl lg:text-5xl">
+            <h1 className="mt-4 font-serif text-[27px] leading-[1.25] tracking-wide text-[#292820] sm:text-3xl lg:text-[34px]">
               {product.name}
             </h1>
 
-            <div className="mt-5 h-px w-14 bg-[#b88d50]" />
+            <div className="mt-5 flex items-center gap-3">
+              <div className="h-px w-10 bg-[#b88d50]" />
+              <span className="text-[9px] tracking-[0.18em] text-[#958873]">
+                THOUGHTFULLY CRAFTED
+              </span>
+            </div>
 
-            {/* PRICE */}
+            {/* PRODUCT DESCRIPTION */}
 
-            <div className="mt-7">
+            {product.description && (
+              <div className="mt-6 rounded-xl border border-[#e9e2d7] bg-white p-4 sm:p-5">
+                <p className="text-[9px] font-medium tracking-[0.2em] text-[#a17a43]">
+                  ABOUT THIS PRODUCT
+                </p>
+                <p className="mt-3 text-[13px] leading-7 text-[#716b60]">
+                  {product.description}
+                </p>
+              </div>
+            )}
+
+            {/* PRICE SECTION */}
+
+            <div className="mt-7 border-b border-[#e8e1d6] pb-6">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-2xl font-semibold text-[#303a32] sm:text-3xl">
+
+                <span className="text-[27px] font-medium tracking-tight text-[#292820] sm:text-3xl">
                   ₹{sellingPrice.toLocaleString("en-IN")}
                 </span>
 
                 {hasDiscount && (
                   <>
-                    <span className="text-base text-[#999187] line-through">
+                    <span className="text-sm text-[#999187] line-through">
                       ₹{mrp.toLocaleString("en-IN")}
                     </span>
 
-                    <span className="bg-[#eee8dc] px-2.5 py-1 text-[10px] font-medium tracking-wide text-[#98713c]">
+                    <span className="rounded-md bg-[#292820] px-3 py-1.5 text-[10px] font-semibold tracking-wide text-white">
                       {discountPercentage}% OFF
                     </span>
                   </>
@@ -244,84 +285,162 @@ export default function ProductPage() {
               </div>
 
               {hasDiscount && (
-                <p className="mt-2 text-xs text-[#81786d]">
-                  You save ₹{savings.toLocaleString("en-IN")}
+                <p className="mt-2 text-[11px] text-[#856b45]">
+                  You save ₹{savings.toLocaleString("en-IN")} on this product
                 </p>
               )}
 
-              <p className="mt-3 text-xs text-[#81786d]">
+              <p className="mt-2 text-[10px] text-[#898174]">
                 Inclusive of all taxes
               </p>
             </div>
 
-            {/* DESCRIPTION */}
-
-            {product.description && (
-              <p className="mt-7 max-w-xl text-sm leading-7 text-[#716b60]">
-                {product.description}
-              </p>
-            )}
-
             {/* PRODUCT DETAILS */}
 
-            <div className="mt-8 border-y border-[#ded8cc]">
-              {[
-                { label: "Fabric", value: product.fabric },
-                { label: "Size", value: product.size },
-                { label: "Colour", value: product.color },
-                {
-                  label: "Availability",
-                  value: product.stock > 0 ? "In Stock" : "Out of Stock",
-                },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="flex items-center justify-between gap-4 border-b border-[#e7e1d7] py-4 last:border-b-0"
-                >
-                  <span className="text-xs text-[#81786d]">
-                    {item.label}
-                  </span>
+            <div className="mt-6 space-y-6">
 
-                  <span
-                    className={`text-sm font-medium text-right ${
-                      item.label === "Availability"
-                        ? product.stock > 0
-                          ? "text-[#58734d]"
-                          : "text-[#a34d42]"
-                        : "text-[#292820]"
-                    }`}
-                  >
-                    {item.value || "Not specified"}
-                  </span>
+              {product.color && (
+                <div>
+                  <p className="mb-3 text-[10px] tracking-[0.16em] text-[#81786d]">
+                    COLOUR
+                  </p>
+
+                  <div className="inline-flex items-center gap-3 rounded-lg border border-[#ded5c6] bg-white px-4 py-3">
+                    <span className="h-7 w-7 rounded-full border border-[#d9d0c3] bg-[#d8c5ad]" />
+                    <span className="text-xs font-medium text-[#292820]">
+                      {product.color}
+                    </span>
+                  </div>
                 </div>
-              ))}
+              )}
+
+              {product.size && (
+                <div>
+                  <p className="mb-3 text-[10px] tracking-[0.16em] text-[#81786d]">
+                    SIZE / DIMENSIONS
+                  </p>
+
+                  <div className="flex min-h-[76px] items-center gap-4 rounded-xl border border-[#ded5c6] bg-white px-4 py-3">
+                    <div className="flex h-11 w-14 items-center justify-center rounded-md bg-[#f1eee8]">
+                      <svg
+                        viewBox="0 0 64 44"
+                        width="48"
+                        height="34"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      >
+                        <path d="M6 35V14H20V9H48V14H58V35H6Z" />
+                        <path d="M6 25H58M20 14V25" />
+                      </svg>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-medium text-[#292820]">
+                        {product.size}
+                      </p>
+                      <p className="mt-1 text-[9px] text-[#898174]">
+                        Product size information
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {product.fabric && (
+                <div>
+                  <p className="mb-3 text-[10px] tracking-[0.16em] text-[#81786d]">
+                    FABRIC
+                  </p>
+
+                  <div className="inline-flex items-center gap-3 rounded-lg border border-[#ded5c6] bg-white px-4 py-3">
+                    <span className="text-lg text-[#a17a43]">✦</span>
+                    <span className="text-xs font-medium text-[#292820]">
+                      {product.fabric}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* AVAILABILITY */}
+
+            <div className="mt-7 flex items-center justify-between border-y border-[#e8e1d6] py-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    product.stock > 0 ? "bg-[#66835d]" : "bg-[#b34b42]"
+                  }`}
+                />
+                <span className="text-[11px] text-[#716b60]">
+                  {product.stock > 0 ? "Available for purchase" : "Out of Stock"}
+                </span>
+              </div>
+
+              {product.stock > 0 && (
+                <span className="text-[9px] tracking-wide text-[#66835d]">
+                  IN STOCK
+                </span>
+              )}
             </div>
 
             {/* ACTION BUTTONS */}
 
-            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                disabled={product.stock <= 0}
-                className="border border-[#292820] bg-transparent px-6 py-4 text-sm font-medium text-[#292820] transition duration-300 hover:bg-[#292820] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {product.stock > 0 ? "Add to Cart" : "Out of Stock"}
-              </button>
+            <div className="mt-7 space-y-3">
 
               <button
                 type="button"
                 onClick={handleBuyNow}
                 disabled={product.stock <= 0}
-                className="bg-[#292820] px-6 py-4 text-sm font-medium text-white transition duration-300 hover:bg-[#a17a43] disabled:cursor-not-allowed disabled:opacity-40"
+                className="group flex w-full items-center justify-between bg-[#292820] px-6 py-[18px] text-white transition-all duration-300 hover:bg-[#a18456] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Buy Now
+                <span className="text-[10px] font-medium tracking-[0.2em]">
+                  BUY NOW
+                </span>
+                <span className="text-lg transition-transform duration-300 group-hover:translate-x-1">
+                  →
+                </span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={product.stock <= 0}
+                className={`group flex w-full items-center justify-between border px-6 py-[17px] transition-all duration-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 ${
+                  added
+                    ? "border-[#68765d] bg-[#68765d] text-white"
+                    : "border-[#b9a27f] bg-transparent text-[#51432f] hover:border-[#292820] hover:bg-[#292820] hover:text-white"
+                }`}
+              >
+                <span className="text-[10px] font-medium tracking-[0.2em]">
+                  {added ? "ADDED TO CART" : "ADD TO CART"}
+                </span>
+
+                <span className="text-xl transition-transform duration-300 group-hover:rotate-90">
+                  {added ? "✓" : "+"}
+                </span>
+              </button>
+
             </div>
 
-            <p className="mt-5 text-center text-[11px] text-[#81786d] sm:text-left">
-              Thoughtfully selected textiles for beautiful living.
-            </p>
+            {/* BRAND PROMISE */}
+
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className="flex items-center gap-2 rounded-lg bg-[#f0ede6] px-3 py-3">
+                <span className="text-base text-[#9a8058]">✦</span>
+                <span className="text-[9px] tracking-wide text-[#716b60]">
+                  PREMIUM QUALITY
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-lg bg-[#f0ede6] px-3 py-3">
+                <span className="text-base text-[#9a8058]">◇</span>
+                <span className="text-[9px] tracking-wide text-[#716b60]">
+                  COMFORT & STYLE
+                </span>
+              </div>
+            </div>
+
           </div>
         </div>
       </section>
@@ -331,6 +450,7 @@ export default function ProductPage() {
       <footer className="border-t border-[#494438] bg-[#292820] text-[#f5f3ed]">
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:px-12">
           <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-4">
+
             <div className="md:col-span-2">
               <Link
                 href="/"
@@ -369,12 +489,13 @@ export default function ProductPage() {
               </p>
 
               <div className="mt-5 space-y-3 text-sm text-[#ded8cc]">
-                <p>Contact Us</p>
+                <Link href="/contact" className="block transition hover:text-white">Contact Us</Link>
                 <p>Shipping Information</p>
                 <p>Returns & Refunds</p>
                 <p>Privacy Policy</p>
               </div>
             </div>
+
           </div>
 
           <div className="mt-10 border-t border-[#514c40] pt-6 text-center">

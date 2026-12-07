@@ -26,6 +26,7 @@ export default function ProductCard({
   const mrp = Number(
     (product as Product & { mrp?: number | null }).mrp || 0
   );
+
   const sellingPrice = Number(product.price);
   const hasDiscount = mrp > sellingPrice && mrp > 0;
 
@@ -36,25 +37,45 @@ export default function ProductCard({
   const savings = hasDiscount ? mrp - sellingPrice : 0;
 
   useEffect(() => {
-    const saved = JSON.parse(
-      localStorage.getItem("MuskCrave-wishlist") || "[]"
-    );
-    setIsWishlisted(saved.map(Number).includes(Number(product.id)));
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("MuskCrave-wishlist") || "[]"
+      );
+
+      setIsWishlisted(
+        saved.map(Number).includes(Number(product.id))
+      );
+    } catch {
+      setIsWishlisted(false);
+    }
   }, [product.id]);
 
   const toggleWishlist = () => {
-    const saved = JSON.parse(
-      localStorage.getItem("MuskCrave-wishlist") || "[]"
-    );
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("MuskCrave-wishlist") || "[]"
+      );
 
-    const ids = saved.map(Number);
+      const ids = saved.map(Number);
 
-    const updated = ids.includes(Number(product.id))
-      ? ids.filter((id: number) => id !== Number(product.id))
-      : [...ids, Number(product.id)];
+      const updated = ids.includes(Number(product.id))
+        ? ids.filter((id: number) => id !== Number(product.id))
+        : [...ids, Number(product.id)];
 
-    setIsWishlisted(updated.includes(Number(product.id)));
-    localStorage.setItem("MuskCrave-wishlist", JSON.stringify(updated));
+      setIsWishlisted(updated.includes(Number(product.id)));
+
+      localStorage.setItem(
+        "MuskCrave-wishlist",
+        JSON.stringify(updated)
+      );
+    } catch {
+      localStorage.setItem(
+        "MuskCrave-wishlist",
+        JSON.stringify([Number(product.id)])
+      );
+
+      setIsWishlisted(true);
+    }
   };
 
   const handleAddToCart = () => {
@@ -69,51 +90,46 @@ export default function ProductCard({
   };
 
   return (
-    <div className="group overflow-hidden rounded-xl border border-[#e5ded1] bg-[#fffdf9] shadow-[0_3px_14px_rgba(70,55,35,0.06)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(70,55,35,0.12)]">
-      <div
-        className={`relative overflow-hidden bg-[#eee9df] ${
-          compact ? "aspect-[4/4.5]" : "aspect-[3/4]"
-        }`}
-      >
-        <Link href={`/product/${product.id}`} className="absolute inset-0">
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#eae5dc] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#c9b18b] hover:shadow-[0_10px_24px_rgba(41,40,32,0.08)]">
+      <div className="relative aspect-[4/3.8] overflow-hidden bg-[#f4f0e9]">
+        <Link
+          href={`/product/${product.id}`}
+          className="absolute inset-0"
+          aria-label={`View ${product.name}`}
+        >
           {productImage ? (
             <img
               src={productImage}
               alt={product.name}
+              loading="lazy"
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center">
-              <div className="text-center">
-                <p className="font-serif text-4xl tracking-[0.2em] text-[#292820]">
-                  MuskCrave
-                </p>
-                <div className="mx-auto mt-3 h-px w-10 bg-[#b48a50]" />
-                <p className="mt-3 text-[8px] tracking-[0.3em] text-[#82796b]">
-                  THE ART OF TEXTILES
-                </p>
-              </div>
+              <span className="font-serif text-xl tracking-wider text-[#292820]">
+                MuskCrave
+              </span>
             </div>
           )}
         </Link>
 
-        {hasDiscount && (
-          <div className={`absolute z-10 border border-[#d8c5a6] bg-[#f5eee1] shadow-sm ${
-            compact ? "left-2 top-2 px-2 py-1" : "left-3 top-3 px-3 py-2"
-          }`}>
-            <p className="text-[9px] font-semibold tracking-[0.1em] text-[#75552d]">
-              {discountPercentage}% OFF
-            </p>
+        {hasDiscount ? (
+          <div className="absolute left-2 top-2 bg-[#292820] px-2 py-1.5 text-[9px] font-medium tracking-wider text-white">
+            {discountPercentage}% OFF
+          </div>
+        ) : (
+          <div className="absolute left-2 top-2 bg-[#fffdf9] px-2 py-1.5 text-[8px] font-medium tracking-[0.1em] text-[#806744]">
+            PREMIUM
           </div>
         )}
 
         <button
           type="button"
           onClick={toggleWishlist}
-          aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
-          className={`absolute right-2 top-2 z-10 flex items-center justify-center rounded-full border border-[#e8dfd1] bg-[#fffdf9]/95 shadow-sm transition hover:scale-110 hover:bg-white ${
-            compact ? "h-8 w-8 text-xl" : "h-10 w-10 text-2xl"
-          }`}
+          aria-label={
+            isWishlisted ? "Remove from wishlist" : "Add to wishlist"
+          }
+          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-lg shadow-sm transition-all duration-300 hover:scale-110"
         >
           <span className={isWishlisted ? "text-[#a64d42]" : "text-[#292820]"}>
             {isWishlisted ? "♥" : "♡"}
@@ -121,74 +137,71 @@ export default function ProductCard({
         </button>
       </div>
 
-      <div className={`text-center ${
-        compact ? "px-2 pb-3 pt-3 sm:px-3" : "px-3 pb-4 pt-5 sm:px-4 sm:pb-5"
-      }`}>
-        <p className="text-[9px] font-medium uppercase tracking-[0.16em] text-[#a17a43]">
-          {product.fabric || "MuskCrave COLLECTION"}
-        </p>
-
-        <Link href={`/product/${product.id}`}>
-          <h3 className={`mt-2 font-serif leading-snug text-[#292820] transition-colors duration-300 group-hover:text-[#a17a43] ${
-            compact ? "text-base" : "text-lg sm:text-xl"
-          }`}>
-            {product.name}
-          </h3>
-
-          <p className="mt-2 text-[10px] tracking-wide text-[#81786d]">
-            {product.size} · {product.color}
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+        <div>
+          <p className="text-[8px] font-semibold uppercase tracking-[0.13em] text-[#a17a43]">
+            {product.fabric || "MUSKCRAVE COLLECTION"}
           </p>
-        </Link>
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-          <span className={`font-bold text-[#303a32] ${
-            compact ? "text-base" : "text-lg"
-          }`}>
-            ₹{sellingPrice.toLocaleString("en-IN")}
-          </span>
+          <Link href={`/product/${product.id}`}>
+            <h3 className="mt-1.5 line-clamp-2 text-[13px] font-medium leading-snug text-[#292820] transition-colors group-hover:text-[#987447] sm:text-sm">
+              {product.name}
+            </h3>
 
-          {hasDiscount && (
-            <>
-              <span className="text-xs text-[#999187] line-through">
-                ₹{mrp.toLocaleString("en-IN")}
-              </span>
-              <span className="text-[10px] font-semibold text-[#856438]">
-                {discountPercentage}% OFF
-              </span>
-            </>
-          )}
+            {(product.size || product.color) && (
+              <p className="mt-1 text-[10px] text-[#89847a]">
+                {[product.size, product.color].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </Link>
         </div>
 
-        {hasDiscount && (
-          <p className="mt-1 text-[9px] text-[#81786d]">
-            You save ₹{savings.toLocaleString("en-IN")}
-          </p>
-        )}
+        <div className="mt-2.5 border-t border-[#eeeae3] pt-2">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="text-base font-semibold text-[#292820]">
+              ₹{sellingPrice.toLocaleString("en-IN")}
+            </span>
 
-        <div className={`grid grid-cols-2 gap-2 ${
-          compact ? "mt-3" : "mt-4"
-        }`}>
-          <button
-            type="button"
-            onClick={handleBuyNow}
-            className={`bg-[#292820] font-medium tracking-wider text-white transition hover:bg-[#806744] ${
-              compact ? "px-1 py-2.5 text-[8px]" : "px-2 py-3 text-[9px] sm:text-[10px]"
-            }`}
-          >
-            BUY NOW
-          </button>
+            {hasDiscount && (
+              <span className="text-[10px] text-[#999187] line-through">
+                ₹{mrp.toLocaleString("en-IN")}
+              </span>
+            )}
 
+            {hasDiscount && (
+              <span className="text-[9px] font-medium text-[#71805f]">
+                {discountPercentage}% OFF
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-auto grid grid-cols-2 gap-1.5 pt-3">
           <button
             type="button"
             onClick={handleAddToCart}
-            className={`border border-[#b69a70] bg-transparent font-medium tracking-wider text-[#665238] transition hover:bg-[#b69a70] hover:text-white ${
-              compact ? "px-1 py-2.5 text-[8px]" : "px-2 py-3 text-[9px] sm:text-[10px]"
+            className={`flex min-h-8 items-center justify-center rounded-sm border px-1.5 py-1.5 text-[8px] font-semibold tracking-wide transition-all duration-300 sm:text-[9px] ${
+              added
+                ? "border-[#68765d] bg-[#68765d] text-white"
+                : "border-[#c9b18b] bg-[#f5f0e7] text-[#51432f] hover:bg-[#e9dfcf]"
             }`}
           >
             {added ? "ADDED ✓" : "ADD TO CART"}
           </button>
+
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            className="flex min-h-8 items-center justify-center rounded-sm border border-[#292820] bg-[#292820] px-1.5 py-1.5 text-[8px] font-semibold tracking-wide text-white transition-all duration-300 hover:border-[#a17a43] hover:bg-[#a17a43] sm:text-[9px]"
+          >
+            BUY NOW
+          </button>
+        </div>
+
+        <div className="mt-2 text-center text-[7px] font-medium tracking-[0.12em] text-[#a18c6e]">
+          ✦ THOUGHTFULLY CRAFTED ✦
         </div>
       </div>
-    </div>
+    </article>
   );
 }

@@ -1,7 +1,38 @@
+
 @import "tailwindcss";
 
+:root {
+  --background: #f8f5f0;
+  --foreground: #292820;
+}
+
+html {
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
 body {
-  background-color: #f8f5f0;
-  color: #111111;
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-serif {
+  font-family: var(--font-geist-sans), Arial, sans-serif !important;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img {
+  max-width: 100%;
 }
