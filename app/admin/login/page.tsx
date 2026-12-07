@@ -37,7 +37,7 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md border border-[#ddd8d0] bg-white p-8 sm:p-10">
         <div className="text-center">
           <h1 className="font-serif text-4xl tracking-[0.2em]">
-            VELORA
+            MuskCrave
           </h1>
           <p className="mt-2 text-[10px] tracking-[0.35em] text-[#8a8178]">
             ADMINISTRATION

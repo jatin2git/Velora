@@ -40,7 +40,7 @@ export default function CartPage() {
       <section className="border-b border-[#e2dcd1] px-5 py-12 sm:px-8 md:px-12">
         <div className="mx-auto max-w-7xl">
           <p className="text-[10px] tracking-[0.4em] text-[#a17a43]">
-            VELORA
+            MuskCrave
           </p>
           <h1 className="mt-3 font-serif text-4xl sm:text-5xl">
             Your Cart
@@ -55,7 +55,7 @@ export default function CartPage() {
         <section className="flex min-h-[420px] items-center justify-center px-6 text-center">
           <div>
             <p className="font-serif text-5xl italic text-[#b8aea2]">
-              VELORA
+              MuskCrave
             </p>
             <p className="mt-5 text-[10px] tracking-[0.3em] text-[#a17a43]">
               YOUR CART IS EMPTY
@@ -124,7 +124,7 @@ export default function CartPage() {
                           ) : (
                             <div className="flex h-full items-center justify-center">
                               <span className="font-serif text-2xl text-[#b8aea2]">
-                                VELORA
+                                MuskCrave
                               </span>
                             </div>
                           )}
@@ -225,7 +225,7 @@ export default function CartPage() {
 
             <aside className="h-fit border border-[#e0d9ce] bg-[#eeece4] p-6 sm:p-7">
               <p className="text-[10px] tracking-[0.25em] text-[#a17a43]">
-                VELORA
+                MuskCrave
               </p>
 
               <h2 className="mt-2 font-serif text-2xl">

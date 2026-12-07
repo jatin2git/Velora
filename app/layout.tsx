@@ -16,12 +16,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VELORA | The Art of Textiles",
+  title: "MuskCrave",
   description: "The Art of Textiles",
   icons: {
-    icon: "/velora-logo.png",
-    shortcut: "/velora-logo.png",
-    apple: "/velora-logo.png",
+    icon: "/icon.png",
+    shortcut: "/icon.png",
+    apple: "/icon.png",
   },
 };
 

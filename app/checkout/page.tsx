@@ -108,7 +108,7 @@ export default function CheckoutPage() {
             href="/"
             className="font-serif text-2xl tracking-[0.2em] transition duration-300 hover:opacity-60"
           >
-            VELORA
+            MuskCrave
           </Link>
 
           <Link
@@ -124,7 +124,7 @@ export default function CheckoutPage() {
         <div className="mx-auto max-w-7xl">
           <div className="mb-12">
             <p className="text-[10px] tracking-[0.4em] text-[#8a8178]">
-              VELORA
+              MuskCrave
             </p>
             <h1 className="mt-3 font-serif text-5xl">Checkout</h1>
           </div>
@@ -364,7 +364,7 @@ export default function CheckoutPage() {
                 </button>
 
                 <p className="mt-4 text-center text-[9px] leading-5 text-[#8a8178]">
-                  Secure order placement · VELORA
+                  Secure order placement · MuskCrave
                 </p>
               </aside>
             </div>

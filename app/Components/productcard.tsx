@@ -37,14 +37,14 @@ export default function ProductCard({
 
   useEffect(() => {
     const saved = JSON.parse(
-      localStorage.getItem("velora-wishlist") || "[]"
+      localStorage.getItem("MuskCrave-wishlist") || "[]"
     );
     setIsWishlisted(saved.map(Number).includes(Number(product.id)));
   }, [product.id]);
 
   const toggleWishlist = () => {
     const saved = JSON.parse(
-      localStorage.getItem("velora-wishlist") || "[]"
+      localStorage.getItem("MuskCrave-wishlist") || "[]"
     );
 
     const ids = saved.map(Number);
@@ -54,7 +54,7 @@ export default function ProductCard({
       : [...ids, Number(product.id)];
 
     setIsWishlisted(updated.includes(Number(product.id)));
-    localStorage.setItem("velora-wishlist", JSON.stringify(updated));
+    localStorage.setItem("MuskCrave-wishlist", JSON.stringify(updated));
   };
 
   const handleAddToCart = () => {
@@ -86,7 +86,7 @@ export default function ProductCard({
             <div className="flex h-full items-center justify-center">
               <div className="text-center">
                 <p className="font-serif text-4xl tracking-[0.2em] text-[#292820]">
-                  VELORA
+                  MuskCrave
                 </p>
                 <div className="mx-auto mt-3 h-px w-10 bg-[#b48a50]" />
                 <p className="mt-3 text-[8px] tracking-[0.3em] text-[#82796b]">
@@ -125,7 +125,7 @@ export default function ProductCard({
         compact ? "px-2 pb-3 pt-3 sm:px-3" : "px-3 pb-4 pt-5 sm:px-4 sm:pb-5"
       }`}>
         <p className="text-[9px] font-medium uppercase tracking-[0.16em] text-[#a17a43]">
-          {product.fabric || "VELORA COLLECTION"}
+          {product.fabric || "MuskCrave COLLECTION"}
         </p>
 
         <Link href={`/product/${product.id}`}>

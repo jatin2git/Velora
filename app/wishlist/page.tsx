@@ -21,7 +21,7 @@ export default function WishlistPage() {
 
   useEffect(() => {
     const loadWishlist = async () => {
-      const saved = JSON.parse(localStorage.getItem("velora-wishlist") || "[]");
+      const saved = JSON.parse(localStorage.getItem("MuskCrave-wishlist") || "[]");
       const ids = saved.map(Number).filter((id: number) => Number.isFinite(id));
 
       if (ids.length === 0) {
@@ -50,7 +50,7 @@ export default function WishlistPage() {
     const updated = products.filter((product) => product.id !== id);
     setProducts(updated);
     localStorage.setItem(
-      "velora-wishlist",
+      "MuskCrave-wishlist",
       JSON.stringify(updated.map((product) => product.id))
     );
   };

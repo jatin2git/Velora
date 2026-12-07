@@ -210,7 +210,7 @@ export default function AdminOrdersPage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
           <div>
             <p className="text-[10px] tracking-[0.4em] text-[#8a8178]">
-              VELORA ADMINISTRATION
+              MuskCrave ADMINISTRATION
             </p>
             <h1 className="mt-3 font-serif text-4xl md:text-5xl">
               Orders
@@ -362,7 +362,7 @@ export default function AdminOrdersPage() {
             <div className="border border-[#ddd8d0] bg-white px-6 py-16 text-center">
               <h2 className="font-serif text-3xl">Access Restricted</h2>
               <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-[#716b64]">
-                This account does not have an authorized VELORA admin role.
+                This account does not have an authorized MuskCrave admin role.
               </p>
               <button
                 onClick={handleLogout}

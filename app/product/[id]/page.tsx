@@ -100,7 +100,7 @@ export default function ProductPage() {
         <section className="flex min-h-[60vh] items-center justify-center px-6 text-center">
           <div>
             <p className="text-xs tracking-[0.35em] text-[#a17a43]">
-              VELORA
+              MuskCrave
             </p>
             <h1 className="mt-4 font-serif text-4xl sm:text-5xl">
               Product Not Found
@@ -173,7 +173,7 @@ export default function ProductPage() {
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <p className="font-serif text-6xl tracking-widest text-[#b8aea2]">
-                    VELORA
+                    MuskCrave
                   </p>
                 </div>
               )}
@@ -213,7 +213,7 @@ export default function ProductPage() {
 
           <div className="lg:sticky lg:top-24">
             <p className="text-[10px] font-medium tracking-[0.3em] text-[#a17a43]">
-              VELORA COLLECTION
+              MuskCrave COLLECTION
             </p>
 
             <h1 className="mt-4 font-serif text-3xl leading-snug text-[#292820] sm:text-4xl lg:text-5xl">
@@ -336,7 +336,7 @@ export default function ProductPage() {
                 href="/"
                 className="font-serif text-3xl tracking-[0.2em] transition hover:opacity-70"
               >
-                VELORA
+                MuskCrave
               </Link>
 
               <p className="mt-2 text-[8px] tracking-[0.4em] text-[#d0c5b2]">
@@ -379,7 +379,7 @@ export default function ProductPage() {
 
           <div className="mt-10 border-t border-[#514c40] pt-6 text-center">
             <p className="text-[9px] tracking-[0.2em] text-[#d0c5b2]">
-              © 2026 VELORA. ALL RIGHTS RESERVED.
+              © 2026 MuskCrave. ALL RIGHTS RESERVED.
             </p>
           </div>
         </div>

@@ -91,8 +91,8 @@ export default function Home() {
 
         <div className="sm:hidden">
           <img
-            src="/velora-hero-full.png"
-            alt="Velora luxury bedroom collection"
+            src="/MuskCrave-hero-full.png"
+            alt="MuskCrave luxury bedroom collection"
             className="block h-auto w-full object-contain"
           />
 
@@ -121,10 +121,10 @@ export default function Home() {
               </Link>
 
               <Link
-                href="#velora-story"
+                href="#MuskCrave-story"
                 className="border border-white/80 px-5 py-3.5 text-[9px] font-semibold tracking-[0.15em] text-white transition duration-300 hover:bg-white hover:text-[#292820]"
               >
-                DISCOVER VELORA
+                DISCOVER MuskCrave
               </Link>
             </div>
           </div>
@@ -134,8 +134,8 @@ export default function Home() {
 
         <div className="relative hidden h-[580px] sm:block sm:h-[680px] lg:h-[760px]">
           <img
-            src="/velora-hero-full.png"
-            alt="Velora luxury bedroom collection"
+            src="/MuskCrave-hero-full.png"
+            alt="MuskCrave luxury bedroom collection"
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
 
@@ -167,10 +167,10 @@ export default function Home() {
                 </Link>
 
                 <Link
-                  href="#velora-story"
+                  href="#MuskCrave-story"
                   className="border border-white/80 bg-transparent px-6 py-3.5 text-[9px] font-semibold tracking-[0.2em] text-white transition duration-300 hover:bg-white hover:text-[#292820] sm:px-8 sm:text-[10px]"
                 >
-                  DISCOVER VELORA
+                  DISCOVER MuskCrave
                 </Link>
               </div>
             </div>
@@ -187,7 +187,7 @@ export default function Home() {
         <div className="mx-auto max-w-[1500px]">
           <div className="mb-10 text-center sm:mb-12">
             <p className="text-[9px] tracking-[0.4em] text-[#a17a43] sm:text-[10px]">
-              EXPLORE VELORA
+              EXPLORE MuskCrave
             </p>
 
             <h2 className="mt-3 font-serif text-4xl text-[#292820] sm:text-5xl">
@@ -252,7 +252,7 @@ export default function Home() {
       >
         <div className="mx-auto max-w-[1400px]">
           <p className="text-[9px] tracking-[0.35em] text-[#a17a43] sm:text-[10px]">
-            FRESH FROM VELORA
+            FRESH FROM MuskCrave
           </p>
 
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -283,13 +283,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* VELORA PROMISE */}
+      {/* MuskCrave PROMISE */}
 
       <section className="border-t border-[#e5ded1] bg-[#eeece4] px-5 py-20 sm:px-8 sm:py-24 md:px-12">
         <div className="mx-auto max-w-7xl">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-[9px] tracking-[0.4em] text-[#a17a43] sm:text-[10px]">
-              THE VELORA PROMISE
+              THE MuskCrave PROMISE
             </p>
 
             <h2 className="mt-4 font-serif text-4xl text-[#292820] sm:text-5xl">
@@ -346,17 +346,17 @@ export default function Home() {
         </div>
       </section>
 
-      {/* VELORA STORY */}
+      {/* MuskCrave STORY */}
 
       <section
-        id="velora-story"
+        id="MuskCrave-story"
         className="border-t border-[#e5ded1] bg-[#eae9e1]"
       >
         <div className="grid md:grid-cols-2">
           <div className="relative min-h-[400px] overflow-hidden sm:min-h-[500px] md:min-h-[600px]">
             <img
-              src="/velora-luxury-bedroom-hero.png"
-              alt="Beautiful Velora bedroom interior"
+              src="/MuskCrave-luxury-bedroom-hero.png"
+              alt="Beautiful MuskCrave bedroom interior"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
 
@@ -366,7 +366,7 @@ export default function Home() {
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="text-center text-white">
                 <p className="font-serif text-6xl font-semibold tracking-widest sm:text-7xl md:text-8xl">
-                  VELORA
+                  MuskCrave
                 </p>
 
                 <div className="mx-auto mt-5 h-px w-12 bg-white/80" />
@@ -381,7 +381,7 @@ export default function Home() {
           <div className="flex items-center px-6 py-16 sm:px-10 md:px-14 lg:px-20">
             <div className="max-w-xl">
               <p className="text-[9px] tracking-[0.4em] text-[#a17a43] sm:text-[10px]">
-                THE VELORA STORY
+                THE MuskCrave STORY
               </p>
 
               <h2 className="mt-5 font-serif text-5xl leading-tight text-[#292820] sm:text-6xl">
@@ -393,7 +393,7 @@ export default function Home() {
               <div className="mt-7 h-px w-14 bg-[#b88d50]" />
 
               <p className="mt-7 text-sm leading-8 text-[#716b60]">
-                At Velora, we believe that everyday comfort can be beautifully
+                At MuskCrave, we believe that everyday comfort can be beautifully
                 designed. Our collection brings together thoughtfully chosen
                 textiles, refined textures and timeless designs made for modern
                 homes.
@@ -426,7 +426,7 @@ export default function Home() {
                 href="/"
                 className="inline-block font-serif text-3xl font-semibold tracking-[0.2em] transition duration-300 hover:opacity-70"
               >
-                VELORA
+                MuskCrave
               </Link>
 
               <p className="mt-2 text-[8px] tracking-[0.4em] text-[#d0c5b2]">
@@ -484,11 +484,11 @@ export default function Home() {
     </a>
 
     <a
-      href="mailto:velora082026@gmail.com"
+      href="mailto:MuskCrave082026@gmail.com"
       className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
     >
       <span>✉</span>
-      <span>velora082026@gmail.com</span>
+      <span>MuskCrave082026@gmail.com</span>
     </a>
 
     <p className="flex items-center gap-3">
@@ -514,7 +514,7 @@ export default function Home() {
 
           <div className="mt-12 border-t border-[#514c40] pt-6 text-center sm:mt-14">
             <p className="text-[8px] tracking-[0.2em] text-[#d0c5b2] sm:text-[9px]">
-              © 2026 VELORA. ALL RIGHTS RESERVED.
+              © 2026 MuskCrave. ALL RIGHTS RESERVED.
             </p>
           </div>
         </div>

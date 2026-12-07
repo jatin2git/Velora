@@ -148,7 +148,7 @@ const isDelivered = (status: unknown) =>
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#dedbd5] pb-6">
           <div>
             <p className="text-xs tracking-[0.3em] text-[#8a8178]">
-              VELORA ADMIN
+              MuskCrave ADMIN
             </p>
             <h1 className="mt-2 font-serif text-3xl sm:text-4xl">
               Sales Dashboard

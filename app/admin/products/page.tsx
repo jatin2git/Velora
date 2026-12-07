@@ -331,7 +331,7 @@ export default function AdminProductsPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div>
             <h1 className="font-serif text-2xl tracking-[0.15em]">
-              VELORA
+              MuskCrave
             </h1>
             <p className="mt-1 text-[10px] tracking-[0.25em] text-[#8a8178]">
               PRODUCT MANAGEMENT
@@ -360,7 +360,7 @@ export default function AdminProductsPage() {
         <div className="mb-8">
           <h2 className="font-serif text-3xl">Manage Products</h2>
           <p className="mt-2 text-sm text-[#817970]">
-            Add, edit and manage your Velora products.
+            Add, edit and manage your MuskCrave products.
           </p>
         </div>
 

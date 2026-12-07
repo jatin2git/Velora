@@ -61,7 +61,7 @@ export function OrdersProvider({
 
   useEffect(() => {
     try {
-      const savedOrders = localStorage.getItem("velora-orders");
+      const savedOrders = localStorage.getItem("MuskCrave-orders");
 
       if (savedOrders) {
         setOrders(JSON.parse(savedOrders));
@@ -72,7 +72,7 @@ export function OrdersProvider({
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("velora-orders", JSON.stringify(orders));
+    localStorage.setItem("MuskCrave-orders", JSON.stringify(orders));
   }, [orders]);
 
   const createOrder = async (
@@ -83,7 +83,7 @@ export function OrdersProvider({
     total: number,
     paymentMethod: PaymentMethod
   ): Promise<string> => {
-    const orderId = `VELORA-${Date.now()}`;
+    const orderId = `MuskCrave-${Date.now()}`;
 
     const paymentStatus =
       paymentMethod === "COD"

@@ -18,7 +18,7 @@ export default async function OrderSuccessPage({
         <div className="w-full max-w-xl text-center">
 
           <p className="text-[10px] tracking-[0.4em] text-[#8a8178]">
-            VELORA
+            MuskCrave
           </p>
 
           <div className="mx-auto mt-8 flex h-16 w-16 items-center justify-center rounded-full border border-[#bdb4aa]">
@@ -30,7 +30,7 @@ export default async function OrderSuccessPage({
           </h1>
 
           <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-[#716b64]">
-            Thank you for choosing VELORA. Your order details have been
+            Thank you for choosing MuskCrave. Your order details have been
             successfully received.
           </p>
 

@@ -56,7 +56,7 @@ export default function ComforterPage() {
       <section className="border-b border-[#e5ded1] bg-[#ebe9e1] px-6 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-20">
         <div className="mx-auto max-w-7xl">
           <p className="text-[9px] tracking-[0.35em] text-[#a17a43] sm:text-[10px] sm:tracking-[0.4em]">
-            VELORA COLLECTION
+            MuskCrave COLLECTION
           </p>
 
           <h1 className="mt-4 font-serif text-4xl leading-tight sm:text-5xl md:text-6xl">
@@ -78,7 +78,7 @@ export default function ComforterPage() {
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
             <div>
               <p className="text-[9px] tracking-[0.35em] text-[#a17a43] sm:text-[10px] sm:tracking-[0.4em]">
-                EXPLORE VELORA
+                EXPLORE MuskCrave
               </p>
 
               <h2 className="mt-3 font-serif text-3xl text-[#292820] sm:text-4xl">
@@ -121,7 +121,7 @@ export default function ComforterPage() {
                 href="/"
                 className="inline-block font-serif text-3xl font-semibold tracking-[0.2em] transition duration-300 hover:opacity-70"
               >
-                VELORA
+                MuskCrave
               </Link>
 
               <p className="mt-2 text-[8px] tracking-[0.4em] text-[#d0c5b2]">
@@ -177,10 +177,10 @@ export default function ComforterPage() {
                 </a>
 
                 <a
-                  href="mailto:velora082026@gmail.com"
+                  href="mailto:MuskCrave082026@gmail.com"
                   className="block break-all transition hover:text-[#c6a36b]"
                 >
-                  velora082026@gmail.com
+                  MuskCrave082026@gmail.com
                 </a>
 
                 <p>Panipat, Haryana, India</p>
@@ -190,7 +190,7 @@ export default function ComforterPage() {
 
           <div className="mt-12 border-t border-[#514c40] pt-6 text-center sm:mt-14">
             <p className="text-[8px] tracking-[0.2em] text-[#d0c5b2] sm:text-[9px]">
-              © 2026 VELORA. ALL RIGHTS RESERVED.
+              © 2026 MuskCrave. ALL RIGHTS RESERVED.
             </p>
           </div>
         </div>

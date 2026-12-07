@@ -25,14 +25,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   useEffect(() => {
-    const savedCart = localStorage.getItem("velora-cart");
+    const savedCart = localStorage.getItem("MuskCrave-cart");
     if (savedCart) {
       setCartItems(JSON.parse(savedCart));
     }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("velora-cart", JSON.stringify(cartItems));
+    localStorage.setItem("MuskCrave-cart", JSON.stringify(cartItems));
   }, [cartItems]);
 
   const addToCart = (product: Product) => {

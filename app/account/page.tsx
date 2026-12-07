@@ -247,7 +247,7 @@ if (data) {
               href="/"
               className="font-serif text-2xl tracking-[0.2em]"
             >
-              VELORA
+              MuskCrave
             </Link>
 
             <Link
@@ -370,7 +370,7 @@ if (data) {
             href="/"
             className="font-serif text-2xl tracking-[0.2em]"
           >
-            VELORA
+            MuskCrave
           </Link>
 
           <Link
@@ -400,12 +400,12 @@ if (data) {
 
           <p className="mt-3 text-center text-sm text-[#716b64]">
             {mode === "signup"
-              ? "Create your Velora customer account."
+              ? "Create your MuskCrave customer account."
               : mode === "forgot"
               ? "Enter your email to receive a password reset link."
               : mode === "reset"
               ? "Choose a new password for your account."
-              : "Sign in to access your Velora account."}
+              : "Sign in to access your MuskCrave account."}
           </p>
 
           {message && (
@@ -542,7 +542,7 @@ if (data) {
           <div className="mt-7 border-t border-[#e5e0d9] pt-6 text-center">
             {mode === "login" ? (
               <p className="text-sm text-[#716b64]">
-                New to Velora?{" "}
+                New to MuskCrave?{" "}
                 <button
                   onClick={() => {
                     resetMessages();
