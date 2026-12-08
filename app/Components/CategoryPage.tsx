@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Header from "./Header";
 import ProductCard from "./productcard";
@@ -11,7 +11,7 @@ import { supabase } from "../lib/supabase";
 type CategoryPageProps = {
   category: string;
   title: string;
-  description: string;
+  description: ReactNode;
 };
 
 const categories = [
