@@ -16,10 +16,11 @@ type SearchProduct = {
 const categories = [
   { label: "HOME", href: "/" },
   { label: "BEDSHEET", href: "/bedsheet" },
-  { label: "PILLOW COVERS", href: "/pillow-covers" },
   { label: "PLAIN COMFORTER", href: "/comforter" },
   { label: "AC COMFORTER SET", href: "/ac-comforter-set" },
-  { label: "COLLECTIONS", href: "/#collections" },
+  { label: "PILLOW COVER", href: "/pillow-covers" },
+  { label: "DUVET COVER", href: "/duvet-cover" },
+  { label: "BULK ORDER", href: "/bulk-order" },
 ];
 
 const announcements = [
@@ -95,9 +96,8 @@ export default function Header() {
         </div>
       </div>
 
-      <div className="border-b border-[#d9ddd4]">
+      <div>
         <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between gap-2 px-4 sm:h-[94px] sm:px-8 md:px-10">
-
           <Link
             href="/"
             aria-label="MuskCrave Home"
@@ -111,7 +111,6 @@ export default function Header() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-3 sm:gap-5 md:gap-6">
-
             <button
               type="button"
               aria-label="Search"
@@ -161,12 +160,11 @@ export default function Header() {
                 <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
               </svg>
             </Link>
-
           </div>
         </div>
       </div>
 
-      <div className="border-b border-[#d9ddd4] bg-[#f4f5f0]">
+      <div className="border-b border-black bg-[#f4f5f0]">
         <nav className="mx-auto flex max-w-[1500px] items-center justify-start gap-5 overflow-x-auto px-4 py-3 scrollbar-hide sm:justify-center sm:gap-8 sm:px-8 sm:py-[15px] md:gap-10">
           {categories.map((item) => (
             <Link

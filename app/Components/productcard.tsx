@@ -34,8 +34,6 @@ export default function ProductCard({
     ? Math.round(((mrp - sellingPrice) / mrp) * 100)
     : 0;
 
-  const savings = hasDiscount ? mrp - sellingPrice : 0;
-
   useEffect(() => {
     try {
       const saved = JSON.parse(
@@ -137,7 +135,7 @@ export default function ProductCard({
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+      <div className={`flex flex-1 flex-col ${compact ? "p-2" : "p-2.5 sm:p-3"}`}>
         <div>
           <p className="text-[8px] font-semibold uppercase tracking-[0.13em] text-[#a17a43]">
             {product.fabric || "MUSKCRAVE COLLECTION"}
@@ -176,11 +174,11 @@ export default function ProductCard({
           </div>
         </div>
 
-        <div className="mt-auto grid grid-cols-2 gap-1.5 pt-3">
+        <div className="mt-auto grid grid-cols-2 gap-1 pt-2.5">
           <button
             type="button"
             onClick={handleAddToCart}
-            className={`flex min-h-8 items-center justify-center rounded-sm border px-1.5 py-1.5 text-[8px] font-semibold tracking-wide transition-all duration-300 sm:text-[9px] ${
+            className={`flex min-h-7 items-center justify-center rounded-sm border px-1 py-1 text-[7px] font-semibold tracking-normal transition-all duration-300 sm:text-[8px] ${
               added
                 ? "border-[#68765d] bg-[#68765d] text-white"
                 : "border-[#c9b18b] bg-[#f5f0e7] text-[#51432f] hover:bg-[#e9dfcf]"
@@ -192,7 +190,7 @@ export default function ProductCard({
           <button
             type="button"
             onClick={handleBuyNow}
-            className="flex min-h-8 items-center justify-center rounded-sm border border-[#292820] bg-[#292820] px-1.5 py-1.5 text-[8px] font-semibold tracking-wide text-white transition-all duration-300 hover:border-[#a17a43] hover:bg-[#a17a43] sm:text-[9px]"
+            className="flex min-h-7 items-center justify-center rounded-sm border border-[#292820] bg-[#292820] px-1 py-1 text-[7px] font-semibold tracking-normal text-white transition-all duration-300 hover:border-[#a17a43] hover:bg-[#a17a43] sm:text-[8px]"
           >
             BUY NOW
           </button>

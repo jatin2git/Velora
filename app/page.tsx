@@ -37,6 +37,13 @@ const categories = [
     image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1000",
     href: "/ac-comforter-set",
   },
+  {
+    name: "Duvet Cover",
+    subtitle: "EFFORTLESS BEDROOM ELEGANCE",
+    description: "Elegant duvet covers for a refined bedroom.",
+    image: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=1000",
+    href: "/duvet-cover",
+  },
 ];
 
 export default function Home() {
@@ -81,14 +88,12 @@ export default function Home() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#f5f3ed] text-[#292820]">
+    <main className="min-h-screen bg-[#F5F0E7] text-[#42382E]">
       <Header />
 
       {/* HERO SECTION */}
 
-      <section className="w-full overflow-hidden bg-[#292820]">
-        {/* MOBILE HERO */}
-
+      <section className="w-full overflow-hidden bg-[#42382E]">
         <div className="sm:hidden">
           <img
             src="/MuskCrave-hero-full.png"
@@ -115,22 +120,20 @@ export default function Home() {
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/#collections"
-                className="border border-[#b88d50] bg-[#b88d50] px-5 py-3.5 text-[9px] font-semibold tracking-[0.15em] text-white transition duration-300 hover:bg-white hover:text-[#292820]"
+                className="border border-[#C4A989] bg-[#C4A989] px-5 py-3.5 text-[9px] font-semibold tracking-[0.15em] text-white transition duration-300 hover:bg-white hover:text-[#42382E]"
               >
                 SHOP COLLECTION
               </Link>
 
               <Link
                 href="#MuskCrave-story"
-                className="border border-white/80 px-5 py-3.5 text-[9px] font-semibold tracking-[0.15em] text-white transition duration-300 hover:bg-white hover:text-[#292820]"
+                className="border border-white/80 px-5 py-3.5 text-[9px] font-semibold tracking-[0.15em] text-white transition duration-300 hover:bg-white hover:text-[#42382E]"
               >
                 DISCOVER MuskCrave
               </Link>
             </div>
           </div>
         </div>
-
-        {/* DESKTOP HERO */}
 
         <div className="relative hidden h-[580px] sm:block sm:h-[680px] lg:h-[760px]">
           <img
@@ -161,14 +164,14 @@ export default function Home() {
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   href="/#collections"
-                  className="border border-[#b88d50] bg-[#b88d50] px-6 py-3.5 text-[9px] font-semibold tracking-[0.2em] text-white transition duration-300 hover:border-white hover:bg-white hover:text-[#292820] sm:px-8 sm:text-[10px]"
+                  className="border border-[#C4A989] bg-[#C4A989] px-6 py-3.5 text-[9px] font-semibold tracking-[0.2em] text-white transition duration-300 hover:border-white hover:bg-white hover:text-[#42382E] sm:px-8 sm:text-[10px]"
                 >
                   SHOP COLLECTION
                 </Link>
 
                 <Link
                   href="#MuskCrave-story"
-                  className="border border-white/80 bg-transparent px-6 py-3.5 text-[9px] font-semibold tracking-[0.2em] text-white transition duration-300 hover:bg-white hover:text-[#292820] sm:px-8 sm:text-[10px]"
+                  className="border border-white/80 bg-transparent px-6 py-3.5 text-[9px] font-semibold tracking-[0.2em] text-white transition duration-300 hover:bg-white hover:text-[#42382E] sm:px-8 sm:text-[10px]"
                 >
                   DISCOVER MuskCrave
                 </Link>
@@ -182,15 +185,15 @@ export default function Home() {
 
       <section
         id="collections"
-        className="bg-[#f5f3ed] px-5 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-16"
+        className="bg-[#F5F0E7] px-5 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-16"
       >
         <div className="mx-auto max-w-[1500px]">
           <div className="mb-10 text-center sm:mb-12">
-            <p className="text-[9px] tracking-[0.4em] text-[#a17a43] sm:text-[10px]">
+            <p className="text-[9px] tracking-[0.4em] text-[#8C6D4B] sm:text-[10px]">
               EXPLORE MuskCrave
             </p>
 
-            <h2 className="mt-3 font-serif text-4xl text-[#292820] sm:text-5xl">
+            <h2 className="mt-3 font-serif text-4xl text-[#42382E] sm:text-5xl">
               Shop By Category
             </h2>
 
@@ -205,7 +208,7 @@ export default function Home() {
               <Link
                 key={category.name}
                 href={category.href}
-                className="group overflow-hidden rounded-2xl border border-[#e5ded1] bg-[#fffdf9] shadow-[0_3px_14px_rgba(70,55,35,0.06)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(70,55,35,0.12)]"
+                className="group overflow-hidden rounded-2xl border border-[#DED2C1] bg-[#FFFCF7] shadow-[0_3px_14px_rgba(70,55,35,0.06)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(70,55,35,0.12)]"
               >
                 <div className="relative">
                   <div className="aspect-[4/5] overflow-hidden bg-[#eee9df]">
@@ -216,17 +219,17 @@ export default function Home() {
                     />
                   </div>
 
-                  <div className="absolute bottom-0 left-1/2 z-10 flex h-10 w-10 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#b88d50] font-serif text-xs text-white shadow-md">
+                  <div className="absolute bottom-0 left-1/2 z-10 flex h-10 w-10 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#C4A989] font-serif text-xs text-white shadow-md">
                     {String(index + 1).padStart(2, "0")}
                   </div>
                 </div>
 
                 <div className="px-3 pb-5 pt-8 text-center sm:px-4">
-                  <h3 className="font-serif text-lg text-[#292820] transition-colors duration-300 group-hover:text-[#a17a43] sm:text-xl">
+                  <h3 className="font-serif text-lg text-[#42382E] transition-colors duration-300 group-hover:text-[#8C6D4B] sm:text-xl">
                     {category.name}
                   </h3>
 
-                  <p className="mt-2 text-[8px] font-medium tracking-[0.17em] text-[#a17a43] sm:text-[9px]">
+                  <p className="mt-2 text-[8px] font-medium tracking-[0.17em] text-[#8C6D4B] sm:text-[9px]">
                     {category.subtitle}
                   </p>
 
@@ -234,7 +237,7 @@ export default function Home() {
                     {category.description}
                   </p>
 
-                  <p className="mt-4 text-[9px] font-semibold tracking-[0.15em] text-[#a17a43] transition-all duration-300 group-hover:tracking-[0.22em]">
+                  <p className="mt-4 text-[9px] font-semibold tracking-[0.15em] text-[#8C6D4B] transition-all duration-300 group-hover:tracking-[0.22em]">
                     EXPLORE →
                   </p>
                 </div>
@@ -248,15 +251,15 @@ export default function Home() {
 
       <section
         id="new-arrivals"
-        className="border-t border-[#e5ded1] bg-[#faf8f3] px-5 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-16"
+        className="border-t border-[#DED2C1] bg-[#FFFCF7] px-5 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-16"
       >
         <div className="mx-auto max-w-[1400px]">
-          <p className="text-[9px] tracking-[0.35em] text-[#a17a43] sm:text-[10px]">
+          <p className="text-[9px] tracking-[0.35em] text-[#8C6D4B] sm:text-[10px]">
             FRESH FROM MuskCrave
           </p>
 
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="font-serif text-4xl text-[#292820] sm:text-5xl">
+            <h2 className="font-serif text-4xl text-[#42382E] sm:text-5xl">
               New Arrivals
             </h2>
 
@@ -285,24 +288,24 @@ export default function Home() {
 
       {/* MuskCrave PROMISE */}
 
-      <section className="border-t border-[#e5ded1] bg-[#eeece4] px-5 py-20 sm:px-8 sm:py-24 md:px-12">
+      <section className="border-t border-[#DED2C1] bg-[#EDE3D5] px-5 py-20 sm:px-8 sm:py-24 md:px-12">
         <div className="mx-auto max-w-7xl">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-[9px] tracking-[0.4em] text-[#a17a43] sm:text-[10px]">
+            <p className="text-[9px] tracking-[0.4em] text-[#8C6D4B] sm:text-[10px]">
               THE MuskCrave PROMISE
             </p>
 
-            <h2 className="mt-4 font-serif text-4xl text-[#292820] sm:text-5xl">
+            <h2 className="mt-4 font-serif text-4xl text-[#42382E] sm:text-5xl">
               Made for Everyday Luxury
             </h2>
 
-            <p className="mt-6 text-sm leading-8 text-[#716b60]">
+            <p className="mt-6 text-sm leading-8 text-[#746657]">
               Thoughtfully selected textiles that bring softness, comfort and
               timeless elegance to your home.
             </p>
           </div>
 
-          <div className="mt-12 grid border-y border-[#d8d1c3] md:mt-16 md:grid-cols-3">
+          <div className="mt-12 grid border-y border-[#D5C5B1] md:mt-16 md:grid-cols-3">
             {[
               {
                 number: "01",
@@ -325,19 +328,19 @@ export default function Home() {
             ].map((item, index) => (
               <div
                 key={item.number}
-                className={`px-5 py-10 text-center transition duration-300 hover:bg-[#e7e3d9] sm:px-8 ${
-                  index !== 0 ? "border-t border-[#d8d1c3] md:border-t-0" : ""
-                } ${index !== 2 ? "md:border-r md:border-[#d8d1c3]" : ""}`}
+                className={`px-5 py-10 text-center transition duration-300 hover:bg-[#E5D6C3] sm:px-8 ${
+                  index !== 0 ? "border-t border-[#D5C5B1] md:border-t-0" : ""
+                } ${index !== 2 ? "md:border-r md:border-[#D5C5B1]" : ""}`}
               >
-                <div className="font-serif text-3xl text-[#a17a43]">
+                <div className="font-serif text-3xl text-[#8C6D4B]">
                   {item.number}
                 </div>
 
-                <h3 className="mt-6 text-[10px] tracking-[0.3em] text-[#292820]">
+                <h3 className="mt-6 text-[10px] tracking-[0.3em] text-[#42382E]">
                   {item.title}
                 </h3>
 
-                <p className="mx-auto mt-4 max-w-xs text-sm leading-7 text-[#716b60]">
+                <p className="mx-auto mt-4 max-w-xs text-sm leading-7 text-[#746657]">
                   {item.description}
                 </p>
               </div>
@@ -350,7 +353,7 @@ export default function Home() {
 
       <section
         id="MuskCrave-story"
-        className="border-t border-[#e5ded1] bg-[#eae9e1]"
+        className="border-t border-[#DED2C1] bg-[#F0E6D8]"
       >
         <div className="grid md:grid-cols-2">
           <div className="relative min-h-[400px] overflow-hidden sm:min-h-[500px] md:min-h-[600px]">
@@ -360,7 +363,7 @@ export default function Home() {
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
 
-            <div className="absolute inset-0 bg-[#292820]/20" />
+            <div className="absolute inset-0 bg-[#42382E]/20" />
             <div className="absolute inset-6 border border-white/60 sm:inset-10" />
 
             <div className="absolute inset-0 flex items-center justify-center">
@@ -380,26 +383,26 @@ export default function Home() {
 
           <div className="flex items-center px-6 py-16 sm:px-10 md:px-14 lg:px-20">
             <div className="max-w-xl">
-              <p className="text-[9px] tracking-[0.4em] text-[#a17a43] sm:text-[10px]">
+              <p className="text-[9px] tracking-[0.4em] text-[#8C6D4B] sm:text-[10px]">
                 THE MuskCrave STORY
               </p>
 
-              <h2 className="mt-5 font-serif text-5xl leading-tight text-[#292820] sm:text-6xl">
+              <h2 className="mt-5 font-serif text-5xl leading-tight text-[#42382E] sm:text-6xl">
                 Crafted for
                 <br />
                 Beautiful Living.
               </h2>
 
-              <div className="mt-7 h-px w-14 bg-[#b88d50]" />
+              <div className="mt-7 h-px w-14 bg-[#C4A989]" />
 
-              <p className="mt-7 text-sm leading-8 text-[#716b60]">
+              <p className="mt-7 text-sm leading-8 text-[#746657]">
                 At MuskCrave, we believe that everyday comfort can be beautifully
                 designed. Our collection brings together thoughtfully chosen
                 textiles, refined textures and timeless designs made for modern
                 homes.
               </p>
 
-              <p className="mt-5 text-sm leading-8 text-[#716b60]">
+              <p className="mt-5 text-sm leading-8 text-[#746657]">
                 From quiet mornings to restful nights, every piece is selected
                 to bring warmth, softness and effortless elegance into your
                 space.
@@ -407,7 +410,7 @@ export default function Home() {
 
               <Link
                 href="#collections"
-                className="mt-9 inline-block border-b border-[#292820] pb-2 text-[10px] font-medium tracking-[0.3em] transition duration-300 hover:-translate-y-1 hover:opacity-50"
+                className="mt-9 inline-block border-b border-[#42382E] pb-2 text-[10px] font-medium tracking-[0.3em] transition duration-300 hover:-translate-y-1 hover:opacity-50"
               >
                 DISCOVER OUR COLLECTION →
               </Link>
@@ -418,7 +421,7 @@ export default function Home() {
 
       {/* FOOTER */}
 
-      <footer className="border-t border-[#494438] bg-[#292820] text-[#f5f3ed]">
+      <footer className="border-t border-[#494438] bg-[#42382E] text-[#F5F0E7]">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-16 md:px-12">
           <div className="grid gap-10 sm:gap-12 md:grid-cols-4">
             <div className="md:col-span-2">
@@ -429,7 +432,7 @@ export default function Home() {
                 MuskCrave
               </Link>
 
-              <p className="mt-2 text-[8px] tracking-[0.4em] text-[#d0c5b2]">
+              <p className="mt-2 text-[8px] tracking-[0.4em] text-[#D9C6AD]">
                 THE ART OF TEXTILES
               </p>
 
@@ -440,7 +443,7 @@ export default function Home() {
             </div>
 
             <div>
-              <p className="text-[9px] tracking-[0.3em] text-[#d0c5b2]">
+              <p className="text-[9px] tracking-[0.3em] text-[#D9C6AD]">
                 EXPLORE
               </p>
 
@@ -460,60 +463,61 @@ export default function Home() {
                 <Link href="/ac-comforter-set" className="block transition hover:translate-x-1 hover:text-white">
                   AC Comforter Set
                 </Link>
+                <Link href="/duvet-cover" className="block transition hover:translate-x-1 hover:text-white">
+                  Duvet Cover
+                </Link>
                 <Link href="/#collections" className="block transition hover:translate-x-1 hover:text-white">
                   Collections
                 </Link>
               </div>
             </div>
 
-            
-<div>
-  <p className="text-[9px] tracking-[0.3em] text-[#d0c5b2]">
-    CONTACT US
-  </p>
+            <div>
+              <p className="text-[9px] tracking-[0.3em] text-[#D9C6AD]">
+                CONTACT US
+              </p>
 
-  <div className="mt-5 space-y-4 text-sm text-[#e0ddd5]">
-    <a
-      href="https://wa.me/919306674303"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
-    >
-      <span>✆</span>
-      <span>+91 93066 74303</span>
-    </a>
+              <div className="mt-5 space-y-4 text-sm text-[#e0ddd5]">
+                <a
+                  href="https://wa.me/919306674303"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
+                >
+                  <span>✆</span>
+                  <span>+91 93066 74303</span>
+                </a>
 
-    <a
-      href="mailto:MuskCrave082026@gmail.com"
-      className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
-    >
-      <span>✉</span>
-      <span>MuskCrave082026@gmail.com</span>
-    </a>
+                <a
+                  href="mailto:MuskCrave082026@gmail.com"
+                  className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
+                >
+                  <span>✉</span>
+                  <span>MuskCrave082026@gmail.com</span>
+                </a>
 
-    <p className="flex items-center gap-3">
-      <span>⌖</span>
-      <span>Panipat, Haryana, India</span>
-    </p>
-  </div>
+                <p className="flex items-center gap-3">
+                  <span>⌖</span>
+                  <span>Panipat, Haryana, India</span>
+                </p>
+              </div>
 
-  <div className="mt-8 border-t border-[#514c40] pt-5">
-    <p className="text-[9px] tracking-[0.3em] text-[#d0c5b2]">
-      CUSTOMER CARE
-    </p>
+              <div className="mt-8 border-t border-[#514c40] pt-5">
+                <p className="text-[9px] tracking-[0.3em] text-[#D9C6AD]">
+                  CUSTOMER CARE
+                </p>
 
-    <div className="mt-4 space-y-3 text-sm text-[#e0ddd5]">
-      <p>Shipping Information</p>
-      <p>Returns & Refunds</p>
-      <p>Privacy Policy</p>
-    </div>
-  </div>
-</div>
-
+                <div className="mt-4 space-y-3 text-sm text-[#e0ddd5]">
+                  <p>Shipping Information</p>
+                  <p>Returns & Refunds</p>
+                  <p>Privacy Policy</p>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="mt-12 border-t border-[#514c40] pt-6 text-center sm:mt-14">
-            <p className="text-[8px] tracking-[0.2em] text-[#d0c5b2] sm:text-[9px]">
+            <p className="text-[8px] tracking-[0.2em] text-[#D9C6AD] sm:text-[9px]">
               © 2026 MuskCrave. ALL RIGHTS RESERVED.
             </p>
           </div>
