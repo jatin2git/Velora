@@ -8,11 +8,11 @@ export default function BedsheetPage() {
       title="BEDSHEET"
       description={
         <>
-          Experience the art of beautiful sleep with MuskCrave.
+          ♦ Experience the art of beautiful sleep with MuskCrave.
           <br />
-          Discover thoughtfully selected bedsheets that blend softness and elegance.
+          ♦ Discover thoughtfully selected bedsheets that blend softness and elegance.
           <br />
-          Bring timeless luxury and everyday comfort to your bedroom.
+          ♦ Bring timeless luxury and everyday comfort to your bedroom.
         </>
       }
     />

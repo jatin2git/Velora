@@ -8,11 +8,11 @@ export default function PillowCoversPage() {
       title="PILLOW COVER"
       description={
         <>
-          Add a touch of elegance to your bedroom with MuskCrave Pillow Covers.
+          ♦ Add a touch of elegance to your bedroom with MuskCrave Pillow Covers.
           <br />
-          Discover beautiful designs and a soft, comfortable feel for your everyday relaxation.
+          ♦ Discover beautiful designs and a soft, comfortable feel for your everyday relaxation.
           <br />
-          Complete your bedding with details that bring comfort and timeless style.
+          ♦ Complete your bedding with details that bring comfort and timeless style.
         </>
       }
     />

@@ -8,11 +8,11 @@ export default function ACComforterSetPage() {
       title="AC COMFORTER SET"
       description={
         <>
-          Elevate your everyday comfort with MuskCrave AC Comforter Sets.
+          ♦ Elevate your everyday comfort with MuskCrave AC Comforter Sets.
           <br />
-          Enjoy a soft, lightweight feel with elegant designs made for relaxed living.
+          ♦ Enjoy a soft, lightweight feel with elegant designs made for relaxed living.
           <br />
-          A beautiful blend of comfort, style and understated luxury for your bedroom.
+          ♦ A beautiful blend of comfort, style and understated luxury for your bedroom.
         </>
       }
     />

@@ -8,11 +8,11 @@ export default function DuvetCoverPage() {
       title="DUVET COVER"
       description={
         <>
-          Refresh your bedroom with the elegant duvet cover collection by MuskCrave.
+          ♦ Refresh your bedroom with the elegant duvet cover collection by MuskCrave.
           <br />
-          Discover beautiful designs and comfortable fabrics that complement your bedding.
+          ♦ Discover beautiful designs and comfortable fabrics that complement your bedding.
           <br />
-          Bring together everyday comfort, refined style and timeless elegance.
+          ♦ Bring together everyday comfort, refined style and timeless elegance.
         </>
       }
     />

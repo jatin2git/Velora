@@ -8,11 +8,11 @@ export default function ComforterPage() {
       title="PLAIN COMFORTER"
       description={
         <>
-          Enjoy cozy comfort with MuskCrave's thoughtfully selected comforters.
+          ♦ Enjoy cozy comfort with MuskCrave's thoughtfully selected comforters.
           <br />
-          Discover a soft, comfortable feel with warmth for your everyday relaxation.
+          ♦ Discover a soft, comfortable feel with warmth for your everyday relaxation.
           <br />
-          Bring effortless comfort and timeless elegance to your bedroom.
+          ♦ Bring effortless comfort and timeless elegance to your bedroom.
         </>
       }
     />
