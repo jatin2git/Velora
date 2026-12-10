@@ -493,7 +493,7 @@ export default function Home() {
                   className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
                 >
                   <span>✉</span>
-                  <span>MuskCrave082026@gmail.com</span>
+                  <span>MuskCrave@gmail.com</span>
                 </a>
 
                 <p className="flex items-center gap-3">
@@ -508,27 +508,34 @@ export default function Home() {
                 </p>
 
                 <div className="mt-4 space-y-3 text-sm text-[#e0ddd5]">
-  <Link
-    href="/shipping-policy"
-    className="block transition hover:translate-x-1 hover:text-white"
-  >
-    Shipping Information
-  </Link>
+                  <Link
+                    href="/shipping-policy"
+                    className="block transition hover:translate-x-1 hover:text-white"
+                  >
+                    Shipping Information
+                  </Link>
 
-  <Link
-    href="/return-refund-policy"
-    className="block transition hover:translate-x-1 hover:text-white"
-  >
-    Returns & Refunds
-  </Link>
+                  <Link
+                    href="/return-refund-policy"
+                    className="block transition hover:translate-x-1 hover:text-white"
+                  >
+                    Returns & Refunds
+                  </Link>
 
-  <Link
-    href="/privacy-policy"
-    className="block transition hover:translate-x-1 hover:text-white"
-  >
-    Privacy Policy
-  </Link>
-</div>
+                  <Link
+                    href="/privacy-policy"
+                    className="block transition hover:translate-x-1 hover:text-white"
+                  >
+                    Privacy Policy
+                  </Link>
+
+                  <Link
+                    href="/terms-and-conditions"
+                    className="block transition hover:translate-x-1 hover:text-white"
+                  >
+                    Terms & Conditions
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
