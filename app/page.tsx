@@ -96,7 +96,7 @@ export default function Home() {
       <section className="w-full overflow-hidden bg-[#42382E]">
         <div className="sm:hidden">
           <img
-            src="/MuskCrave-hero-full.png"
+            src="/MuskCrave-hero-full.webp"
             alt="MuskCrave luxury bedroom collection"
             className="block h-auto w-full object-contain"
           />
@@ -137,7 +137,7 @@ export default function Home() {
 
         <div className="relative hidden h-[580px] sm:block sm:h-[680px] lg:h-[760px]">
           <img
-            src="/MuskCrave-hero-full.png"
+            src="/MuskCrave-hero-full.webp"
             alt="MuskCrave luxury bedroom collection"
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
@@ -358,7 +358,7 @@ export default function Home() {
         <div className="grid md:grid-cols-2">
           <div className="relative min-h-[400px] overflow-hidden sm:min-h-[500px] md:min-h-[600px]">
             <img
-              src="/MuskCrave-luxury-bedroom-hero.png"
+              src="/MuskCrave-luxury-bedroom-hero.webp"
               alt="Beautiful MuskCrave bedroom interior"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
