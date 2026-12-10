@@ -1,10 +1,16 @@
 
 import type { MetadataRoute } from "next";
+import { createClient } from "@supabase/supabase-js";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://muskcrave.com";
 
-  const pages = [
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+  );
+
+  const pages: MetadataRoute.Sitemap = [
     "",
     "/bedsheet",
     "/comforter",
@@ -12,14 +18,33 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/pillow-covers",
     "/duvet-cover",
     "/bulk-order",
-    "/account",
-  ];
-
-  return pages.map((page) => ({
+  ].map((page) => ({
     url: `${baseUrl}${page}`,
     lastModified: new Date(),
     changeFrequency: "weekly",
     priority: page === "" ? 1 : 0.8,
   }));
-}
 
+  const { data: products, error } = await supabase
+    .from("products")
+    .select("id, created_at")
+    .eq("is_active", true);
+
+  if (error) {
+    console.error("Sitemap product fetch error:", error);
+    return pages;
+  }
+
+  const productPages: MetadataRoute.Sitemap = (products || []).map(
+    (product) => ({
+      url: `${baseUrl}/product/${product.id}`,
+      lastModified: product.created_at
+        ? new Date(product.created_at)
+        : new Date(),
+      changeFrequency: "weekly",
+      priority: 0.7,
+    })
+  );
+
+  return [...pages, ...productPages];
+}
