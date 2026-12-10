@@ -508,10 +508,27 @@ export default function Home() {
                 </p>
 
                 <div className="mt-4 space-y-3 text-sm text-[#e0ddd5]">
-                  <p>Shipping Information</p>
-                  <p>Returns & Refunds</p>
-                  <p>Privacy Policy</p>
-                </div>
+  <Link
+    href="/shipping-policy"
+    className="block transition hover:translate-x-1 hover:text-white"
+  >
+    Shipping Information
+  </Link>
+
+  <Link
+    href="/return-refund-policy"
+    className="block transition hover:translate-x-1 hover:text-white"
+  >
+    Returns & Refunds
+  </Link>
+
+  <Link
+    href="/privacy-policy"
+    className="block transition hover:translate-x-1 hover:text-white"
+  >
+    Privacy Policy
+  </Link>
+</div>
               </div>
             </div>
           </div>
