@@ -18,6 +18,7 @@ export default function ProductPage() {
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState("");
   const [added, setAdded] = useState(false);
+  const [zoomImage, setZoomImage] = useState("");
 
   useEffect(() => {
     async function loadProduct() {
@@ -189,7 +190,10 @@ export default function ProductPage() {
                   <button
                     key={`${image}-${index}`}
                     type="button"
-                    onClick={() => setSelectedImage(image)}
+                    onClick={() => {
+                       setSelectedImage(image);
+                       setZoomImage(image);
+                       }}
                     aria-label={`Select product image ${index + 1}`}
                     className={`group relative aspect-square overflow-hidden rounded-xl bg-[#eeeae2] text-left ${
                       selectedImage === image
@@ -507,6 +511,29 @@ export default function ProductPage() {
           </div>
         </div>
       </footer>
+          {zoomImage && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-4"
+          onClick={() => setZoomImage("")}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomImage("")}
+            aria-label="Close image"
+            className="absolute right-5 top-5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-3xl text-white transition hover:bg-white/20"
+          >
+            ×
+          </button>
+
+          <img
+            src={zoomImage}
+            alt={`${product.name} enlarged`}
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[90vh] max-w-full object-contain"
+          />
+        </div>
+      )}
+
     </main>
   );
 }
