@@ -637,7 +637,13 @@ export default function CategoryPage({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)]">
+        <div
+  className={`grid grid-cols-1 items-start gap-6 ${
+    showFilters
+      ? "lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)]"
+      : "grid-cols-1"
+  }`}
+>
           {showFilters && (
             <aside className="h-fit border border-[#e9e5de] bg-white p-4">
               <div className="mb-5 flex items-center justify-between">
