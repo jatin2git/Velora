@@ -200,7 +200,9 @@ export default function ProductPage() {
                     <img
                       src={image}
                       alt={`${product.name} view ${index + 1}`}
-                      loading={index < 2 ? "eager" : "lazy"}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      fetchPriority={index === 0 ? "high" : "auto"}
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                     />
 
