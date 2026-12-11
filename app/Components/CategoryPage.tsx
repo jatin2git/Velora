@@ -21,8 +21,7 @@ const categories = [
   { name: "AC Comforter Set", href: "/ac-comforter-set" },
 ];
 
-const normalizeCategory = (value: string) =>
-  value.toLowerCase().trim().replace(/[\s_-]/g, "").replace(/s$/, "");
+const PAGE_SIZE = 20;
 
 export default function CategoryPage({
   category,
@@ -31,6 +30,10 @@ export default function CategoryPage({
 }: CategoryPageProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [databaseMaxPrice, setDatabaseMaxPrice] = useState(1000);
+
   const [showFilters, setShowFilters] = useState(false);
 
   const [duvetCoverSelected, setDuvetCoverSelected] = useState(false);
@@ -52,6 +55,7 @@ export default function CategoryPage({
 
   const [sort, setSort] = useState("newest");
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const isDuvetCover = category === "duvet-cover";
   const isBedsheet = category === "bedsheet";
@@ -61,6 +65,86 @@ export default function CategoryPage({
 
   const selectedDuvetMaxPrice = Number(duvetMaxPrice);
 
+  const priceRange = useMemo(() => {
+    if (isDuvetCover) {
+      return { min: 1, max: 999 };
+    }
+
+    if (isPlainComforter) {
+      return { min: 1, max: 2599 };
+    }
+
+    return {
+      min: 1,
+      max: Math.max(1, databaseMaxPrice),
+    };
+  }, [isDuvetCover, isPlainComforter, databaseMaxPrice]);
+
+  const selectedCategoryMaxPrice = Math.min(
+    priceRange.max,
+    Math.max(priceRange.min, Number(categoryMaxPrice) || priceRange.max)
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMaximumPrice() {
+      const { data, error } = await supabase
+        .from("products")
+        .select("price")
+        .eq("is_active", true)
+        .eq("category", category)
+        .order("price", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (!error && data) {
+        const maximum = Math.ceil(Number(data.price) || 1000);
+        setDatabaseMaxPrice(Math.max(1, maximum));
+        setCategoryMaxPrice(String(Math.max(1, maximum)));
+
+        if (category === "ac-comforter-set") {
+          setAcMaxPriceInput(String(Math.max(1, maximum)));
+        }
+      }
+    }
+
+    loadMaximumPrice();
+
+    return () => {
+      active = false;
+    };
+  }, [category]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchQuery(search.trim());
+      setCurrentPage(1);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    category,
+    sort,
+    inStockSelected,
+    outStockSelected,
+    plainSelected,
+    cottonSelected,
+    duvetCoverSelected,
+    microfiberSelected,
+    comfortersSelected,
+    duvetMaxPrice,
+    categoryMaxPrice,
+    acMinPriceInput,
+    acMaxPriceInput,
+  ]);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -69,28 +153,130 @@ export default function CategoryPage({
         setLoading(true);
       }
 
-      const { data, error } = await supabase
+      let query = supabase
         .from("products")
-        .select("*")
+        .select("*", { count: "exact" })
         .eq("is_active", true)
-        .order("created_at", { ascending: false });
+        .eq("category", category);
+
+      if (searchQuery) {
+        const safeSearch = searchQuery.replace(/[%_,()]/g, " ").trim();
+
+        if (safeSearch) {
+          query = query.or(
+            `name.ilike.%${safeSearch}%,fabric.ilike.%${safeSearch}%,color.ilike.%${safeSearch}%,size.ilike.%${safeSearch}%`
+          );
+        }
+      }
+
+      if (inStockSelected && !outStockSelected) {
+        query = query.gt("stock", 0);
+      } else if (outStockSelected && !inStockSelected) {
+        query = query.lte("stock", 0);
+      }
+
+      if (isBedsheet && (plainSelected || cottonSelected)) {
+        const fabricFilters = [];
+
+        if (plainSelected) {
+          fabricFilters.push("fabric.ilike.%plain%");
+        }
+
+        if (cottonSelected) {
+          fabricFilters.push("fabric.ilike.%cotton%");
+        }
+
+        query = query.or(fabricFilters.join(","));
+      }
+
+      if (isDuvetCover && duvetCoverSelected) {
+        query = query.ilike("category", "%duvet%");
+      }
+
+      if (isPlainComforter && microfiberSelected) {
+        query = query.or(
+          "fabric.ilike.%microfiber%,name.ilike.%microfiber%,description.ilike.%microfiber%"
+        );
+      }
+
+      if (isACComforterSet && (microfiberSelected || comfortersSelected)) {
+        const typeFilters = [];
+
+        if (microfiberSelected) {
+          typeFilters.push(
+            "fabric.ilike.%microfiber%",
+            "name.ilike.%microfiber%",
+            "description.ilike.%microfiber%"
+          );
+        }
+
+        if (comfortersSelected) {
+          typeFilters.push(
+            "fabric.ilike.%comforter%",
+            "name.ilike.%comforter%",
+            "description.ilike.%comforter%"
+          );
+        }
+
+        query = query.or(typeFilters.join(","));
+      }
+
+      if (isBedsheet) {
+        query = query.gte("price", 1).lte("price", selectedCategoryMaxPrice);
+      } else if (isDuvetCover) {
+        query = query.gte("price", 1).lte("price", selectedDuvetMaxPrice);
+      } else if (isACComforterSet) {
+        const min =
+          acMinPriceInput.trim() === "" ? 1 : Number(acMinPriceInput);
+
+        const max =
+          acMaxPriceInput.trim() === ""
+            ? databaseMaxPrice
+            : Number(acMaxPriceInput);
+
+        if (
+          Number.isFinite(min) &&
+          Number.isFinite(max) &&
+          min <= max
+        ) {
+          query = query.gte("price", min).lte("price", max);
+        } else {
+          query = query.eq("id", -1);
+        }
+      } else {
+        query = query
+          .gte("price", priceRange.min)
+          .lte("price", selectedCategoryMaxPrice);
+      }
+
+      if (sort === "low") {
+        query = query.order("price", { ascending: true });
+      } else if (sort === "high") {
+        query = query.order("price", { ascending: false });
+      } else if (sort === "name") {
+        query = query.order("name", { ascending: true });
+      } else {
+        query = query.order("created_at", { ascending: false });
+      }
+
+      const from = (currentPage - 1) * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+
+      const { data, error, count } = await query.range(from, to);
 
       if (!isMounted) return;
 
       if (error) {
         console.error("Products loading error:", error);
         setProducts([]);
+        setTotalProducts(0);
         setLoading(false);
         return;
       }
 
-      const matchingProducts = (data || []).filter(
-        (item) =>
-          normalizeCategory(item.category || "") ===
-          normalizeCategory(category)
-      );
+      setTotalProducts(count ?? 0);
 
-      const formattedProducts: Product[] = matchingProducts.map((item) => ({
+      const formattedProducts: Product[] = (data || []).map((item) => ({
         id: Number(item.id),
         name: item.name || "",
         category: item.category,
@@ -132,174 +318,11 @@ export default function CategoryPage({
       isMounted = false;
       supabase.removeChannel(channel);
     };
-  }, [category]);
-
-  const dynamicPriceRange = useMemo(() => {
-    const prices = products
-      .map((product) => Number(product.price))
-      .filter((price) => Number.isFinite(price) && price > 0);
-
-    if (prices.length === 0) {
-      return { min: 1, max: 1000 };
-    }
-
-    return {
-      min: 1,
-      max: Math.ceil(Math.max(...prices)),
-    };
-  }, [products]);
-
-  const priceRange = isBedsheet || isPillowCover
-    ? dynamicPriceRange
-    : isDuvetCover
-      ? { min: 1, max: 999 }
-      : isPlainComforter
-        ? { min: 1, max: 2599 }
-        : dynamicPriceRange;
-
-  useEffect(() => {
-    setCategoryMaxPrice(String(priceRange.max));
-  }, [category, priceRange.max]);
-
-  useEffect(() => {
-    if (isACComforterSet && products.length > 0) {
-      setAcMinPriceInput("1");
-      setAcMaxPriceInput(String(dynamicPriceRange.max));
-    }
-  }, [category, isACComforterSet, products.length, dynamicPriceRange.max]);
-
-  const selectedCategoryMaxPrice = Math.min(
-    priceRange.max,
-    Math.max(priceRange.min, Number(categoryMaxPrice) || priceRange.max)
-  );
-
-  const filteredProducts = useMemo(() => {
-    let result = [...products];
-
-    if (inStockSelected && !outStockSelected) {
-      result = result.filter((product) => Number(product.stock) > 0);
-    }
-
-    if (outStockSelected && !inStockSelected) {
-      result = result.filter((product) => Number(product.stock) <= 0);
-    }
-
-    if (isBedsheet && (plainSelected || cottonSelected)) {
-      result = result.filter((product) => {
-        const productFabric = (product.fabric || "").toLowerCase();
-
-        return (
-          (plainSelected && productFabric.includes("plain")) ||
-          (cottonSelected && productFabric.includes("cotton"))
-        );
-      });
-    }
-
-    if (isDuvetCover && duvetCoverSelected) {
-      result = result.filter((product) =>
-        (product.category || "").toLowerCase().includes("duvet")
-      );
-    }
-
-    if (isPlainComforter && microfiberSelected) {
-      result = result.filter((product) => {
-        const details = [
-          product.fabric,
-          product.name,
-          product.description,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-
-        return details.includes("microfiber");
-      });
-    }
-
-    if (isACComforterSet && (microfiberSelected || comfortersSelected)) {
-      result = result.filter((product) => {
-        const details = [
-          product.fabric,
-          product.name,
-          product.description,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-
-        return (
-          (microfiberSelected && details.includes("microfiber")) ||
-          (comfortersSelected && details.includes("comforter"))
-        );
-      });
-    }
-
-    if (isBedsheet) {
-      result = result.filter((product) => {
-        const price = Number(product.price);
-        return price >= 1 && price <= selectedCategoryMaxPrice;
-      });
-    } else if (isDuvetCover) {
-      result = result.filter((product) => {
-        const price = Number(product.price);
-        return price >= 1 && price <= selectedDuvetMaxPrice;
-      });
-    } else if (isACComforterSet) {
-      const min = acMinPriceInput.trim() === "" ? 1 : Number(acMinPriceInput);
-      const max =
-        acMaxPriceInput.trim() === ""
-          ? dynamicPriceRange.max
-          : Number(acMaxPriceInput);
-
-      if (
-        Number.isFinite(min) &&
-        Number.isFinite(max) &&
-        min <= max
-      ) {
-        result = result.filter((product) => {
-          const price = Number(product.price);
-          return price >= min && price <= max;
-        });
-      } else {
-        result = [];
-      }
-    } else {
-      result = result.filter((product) => {
-        const price = Number(product.price);
-        return price >= priceRange.min && price <= selectedCategoryMaxPrice;
-      });
-    }
-
-    if (search.trim()) {
-      const query = search.toLowerCase();
-
-      result = result.filter((product) =>
-        [
-          product.name,
-          product.fabric,
-          product.color,
-          product.size,
-        ]
-          .filter(Boolean)
-          .some((value) => value!.toLowerCase().includes(query))
-      );
-    }
-
-    if (sort === "low") {
-      result.sort((a, b) => a.price - b.price);
-    } else if (sort === "high") {
-      result.sort((a, b) => b.price - a.price);
-    } else if (sort === "name") {
-      result.sort((a, b) => a.name.localeCompare(b.name));
-    }
-
-    return result;
   }, [
-    products,
-    isBedsheet,
-    isDuvetCover,
-    isPlainComforter,
-    isACComforterSet,
+    category,
+    currentPage,
+    sort,
+    searchQuery,
     inStockSelected,
     outStockSelected,
     plainSelected,
@@ -308,14 +331,19 @@ export default function CategoryPage({
     microfiberSelected,
     comfortersSelected,
     selectedDuvetMaxPrice,
-    priceRange.min,
     selectedCategoryMaxPrice,
+    priceRange.min,
+    databaseMaxPrice,
     acMinPriceInput,
     acMaxPriceInput,
-    dynamicPriceRange.max,
-    search,
-    sort,
+    isBedsheet,
+    isDuvetCover,
+    isPlainComforter,
+    isACComforterSet,
   ]);
+
+  const filteredProducts = products;
+  const totalPages = Math.ceil(totalProducts / PAGE_SIZE);
 
   const handleResetFilters = () => {
     setInStockSelected(false);
@@ -331,10 +359,12 @@ export default function CategoryPage({
     setCategoryMaxPrice(String(priceRange.max));
 
     setAcMinPriceInput("1");
-    setAcMaxPriceInput(String(dynamicPriceRange.max));
+    setAcMaxPriceInput(String(databaseMaxPrice));
 
     setSearch("");
+    setSearchQuery("");
     setSort("newest");
+    setCurrentPage(1);
   };
 
   const filterControls = (
@@ -421,7 +451,7 @@ export default function CategoryPage({
               step="1"
               value={
                 isDuvetCover
-                  ? selectedDuvetMaxPrice
+                  ? Math.min(selectedDuvetMaxPrice, priceRange.max)
                   : selectedCategoryMaxPrice
               }
               onChange={(e) =>
@@ -542,9 +572,8 @@ export default function CategoryPage({
             {title}
           </h1>
 
-          <p 
-          className="ml-8 mt-4 max-w-2xl text-sm font-normal leading-9 text-black sm:ml-10 sm:text-base">
-          {description}
+          <p className="ml-8 mt-4 max-w-2xl text-sm font-normal leading-9 text-black sm:ml-10 sm:text-base">
+            {description}
           </p>
         </div>
       </section>
@@ -557,7 +586,7 @@ export default function CategoryPage({
             </p>
 
             <span className="text-[10px] text-[#999187]">
-              ({filteredProducts.length} products)
+              ({totalProducts} products)
             </span>
 
             <button
@@ -617,7 +646,7 @@ export default function CategoryPage({
                 </p>
 
                 <span className="text-[9px] text-[#a17a43]">
-                  {filteredProducts.length} RESULTS
+                  {totalProducts} RESULTS
                 </span>
               </div>
 
@@ -657,6 +686,38 @@ export default function CategoryPage({
                     compact
                   />
                 ))}
+              </div>
+            )}
+
+            {!loading && totalProducts > 0 && (
+              <div className="mt-10 flex items-center justify-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage((page) => Math.max(1, page - 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  disabled={currentPage === 1}
+                  className="border border-[#292820] px-4 py-2 text-xs transition hover:bg-[#292820] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  Previous
+                </button>
+
+                <span className="text-xs text-[#514b42]">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage((page) => Math.min(totalPages, page + 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  disabled={currentPage >= totalPages}
+                  className="border border-[#292820] px-4 py-2 text-xs transition hover:bg-[#292820] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  Next
+                </button>
               </div>
             )}
           </div>
