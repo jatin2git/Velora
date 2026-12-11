@@ -23,10 +23,11 @@ export default function ProductCard({
   const router = useRouter();
   const { addToCart } = useCart();
 
-  const mrp = Number(
-    (product as Product & { mrp?: number | null }).mrp || 0
-  );
+  const needsSetSelection =
+    Array.isArray(product.setOptions) &&
+    product.setOptions.length > 0;
 
+  const mrp = Number(product.mrp || 0);
   const sellingPrice = Number(product.price);
   const hasDiscount = mrp > sellingPrice && mrp > 0;
 
@@ -77,12 +78,22 @@ export default function ProductCard({
   };
 
   const handleAddToCart = () => {
+    if (needsSetSelection) {
+      router.push(`/product/${product.id}`);
+      return;
+    }
+
     addToCart(product);
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
   };
 
   const handleBuyNow = () => {
+    if (needsSetSelection) {
+      router.push(`/product/${product.id}`);
+      return;
+    }
+
     addToCart(product);
     router.push("/checkout");
   };
@@ -155,23 +166,29 @@ export default function ProductCard({
         </div>
 
         <div className="mt-2.5 border-t border-[#eeeae3] pt-2">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className="text-base font-semibold text-[#292820]">
-              ₹{sellingPrice.toLocaleString("en-IN")}
-            </span>
-
-            {hasDiscount && (
-              <span className="text-[10px] text-[#999187] line-through">
-                ₹{mrp.toLocaleString("en-IN")}
+          {needsSetSelection ? (
+            <p className="text-xs font-medium text-[#806744]">
+              Select set to view price
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="text-base font-semibold text-[#292820]">
+                ₹{sellingPrice.toLocaleString("en-IN")}
               </span>
-            )}
 
-            {hasDiscount && (
-              <span className="text-[9px] font-medium text-[#71805f]">
-                {discountPercentage}% OFF
-              </span>
-            )}
-          </div>
+              {hasDiscount && (
+                <span className="text-[10px] text-[#999187] line-through">
+                  ₹{mrp.toLocaleString("en-IN")}
+                </span>
+              )}
+
+              {hasDiscount && (
+                <span className="text-[9px] font-medium text-[#71805f]">
+                  {discountPercentage}% OFF
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mt-auto grid grid-cols-2 gap-1 pt-2.5">

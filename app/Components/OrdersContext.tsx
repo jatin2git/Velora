@@ -2,13 +2,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { Product } from "../data/products";
+import { CartItem } from "./CartContext";
 import { supabase } from "../lib/supabase";
-
-type OrderItem = {
-  product: Product;
-  quantity: number;
-};
 
 type CustomerDetails = {
   firstName: string;
@@ -25,7 +20,7 @@ export type PaymentMethod = "Prepaid" | "COD";
 
 export type Order = {
   id: string;
-  items: OrderItem[];
+  items: CartItem[];
   customer: CustomerDetails;
   subtotal: number;
   shipping: number;
@@ -39,7 +34,7 @@ export type Order = {
 type OrdersContextType = {
   orders: Order[];
   createOrder: (
-    items: OrderItem[],
+    items: CartItem[],
     customer: CustomerDetails,
     subtotal: number,
     shipping: number,
@@ -76,7 +71,7 @@ export function OrdersProvider({
   }, [orders]);
 
   const createOrder = async (
-    items: OrderItem[],
+    items: CartItem[],
     customer: CustomerDetails,
     subtotal: number,
     shipping: number,
@@ -89,6 +84,15 @@ export function OrdersProvider({
       paymentMethod === "COD"
         ? "Pay on Delivery"
         : "Pending Payment";
+
+    const orderItems = items.map((item) => ({
+      id: item.id,
+      product: item.product,
+      quantity: item.quantity,
+      selectedSet: item.selectedSet ?? null,
+      unitPrice: item.unitPrice,
+      unitMrp: item.unitMrp,
+    }));
 
     const { error } = await supabase.from("orders").insert({
       order_reference: orderId,
@@ -103,7 +107,7 @@ export function OrdersProvider({
       status: "Pending",
       payment_method: paymentMethod,
       payment_status: paymentStatus,
-      items,
+      items: orderItems,
     });
 
     if (error) {

@@ -91,8 +91,6 @@ export default function Home() {
     <main className="min-h-screen bg-[#F5F0E7] text-[#42382E]">
       <Header />
 
-      {/* HERO SECTION */}
-
       <section className="w-full overflow-hidden bg-[#42382E]">
         <div className="sm:hidden">
           <img
@@ -181,8 +179,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SHOP BY CATEGORY */}
-
       <section
         id="collections"
         className="bg-[#F5F0E7] px-5 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-16"
@@ -247,8 +243,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* NEW ARRIVALS */}
-
       <section
         id="new-arrivals"
         className="border-t border-[#DED2C1] bg-[#FFFCF7] px-5 py-16 sm:px-8 sm:py-20 md:px-12 lg:px-16"
@@ -285,8 +279,6 @@ export default function Home() {
           )}
         </div>
       </section>
-
-      {/* MuskCrave PROMISE */}
 
       <section className="border-t border-[#DED2C1] bg-[#EDE3D5] px-5 py-20 sm:px-8 sm:py-24 md:px-12">
         <div className="mx-auto max-w-7xl">
@@ -348,8 +340,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      {/* MuskCrave STORY */}
 
       <section
         id="MuskCrave-story"
@@ -419,8 +409,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FOOTER */}
-
       <footer className="border-t border-[#494438] bg-[#42382E] text-[#F5F0E7]">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-16 md:px-12">
           <div className="grid gap-10 sm:gap-12 md:grid-cols-4">
@@ -489,7 +477,7 @@ export default function Home() {
                 </a>
 
                 <a
-                  href="mailto:MuskCrave082026@gmail.com"
+                  href="mailto:MuskCrave@gmail.com"
                   className="flex items-center gap-3 transition hover:translate-x-1 hover:text-[#c6a36b]"
                 >
                   <span>✉</span>
@@ -499,6 +487,11 @@ export default function Home() {
                 <p className="flex items-center gap-3">
                   <span>⌖</span>
                   <span>Panipat, Haryana, India</span>
+                </p>
+
+                <p className="flex items-center gap-3">
+                  <span>GST</span>
+                  <span>GSTIN: 06CLKPK1307D2ZJ</span>
                 </p>
               </div>
 

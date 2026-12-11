@@ -14,18 +14,12 @@ export default function CartPage() {
   } = useCart();
 
   const subtotal = cartItems.reduce(
-    (total, item) => total + item.product.price * item.quantity,
+    (total, item) => total + item.unitPrice * item.quantity,
     0
   );
 
   const originalTotal = cartItems.reduce(
-    (total, item) => {
-      const mrp = Number(item.product.mrp || 0);
-      const price = Number(item.product.price || 0);
-      const originalPrice = mrp > price ? mrp : price;
-
-      return total + originalPrice * item.quantity;
-    },
+    (total, item) => total + Math.max(item.unitMrp, item.unitPrice) * item.quantity,
     0
   );
 
@@ -94,8 +88,8 @@ export default function CartPage() {
                   const productImage =
                     product.images?.[0] || product.image;
 
-                  const price = Number(product.price || 0);
-                  const mrp = Number(product.mrp || 0);
+                  const price = Number(item.unitPrice || 0);
+                  const mrp = Number(item.unitMrp || price);
                   const hasDiscount = mrp > price && mrp > 0;
 
                   const discount = hasDiscount
@@ -107,7 +101,7 @@ export default function CartPage() {
 
                   return (
                     <div
-                      key={product.id}
+                      key={item.id}
                       className="border-b border-[#ded8cc] pb-6"
                     >
                       <div className="flex gap-4 sm:gap-6">
@@ -149,6 +143,12 @@ export default function CartPage() {
                               {product.name}
                             </Link>
 
+                            {item.selectedSet && (
+                              <p className="mt-2 text-xs font-medium text-[#5f574d]">
+                                Set: {item.selectedSet.name}
+                              </p>
+                            )}
+
                             <p className="mt-2 text-[10px] text-[#81786d]">
                               {product.size} · {product.color}
                             </p>
@@ -186,7 +186,7 @@ export default function CartPage() {
                             <div className="flex items-center border border-[#d5cec5]">
                               <button
                                 type="button"
-                                onClick={() => decreaseQuantity(product.id)}
+                                onClick={() => decreaseQuantity(item.id)}
                                 className="flex h-8 w-9 items-center justify-center transition hover:bg-[#292820] hover:text-white"
                               >
                                 −
@@ -198,7 +198,7 @@ export default function CartPage() {
 
                               <button
                                 type="button"
-                                onClick={() => increaseQuantity(product.id)}
+                                onClick={() => increaseQuantity(item.id)}
                                 className="flex h-8 w-9 items-center justify-center transition hover:bg-[#292820] hover:text-white"
                               >
                                 +
@@ -207,7 +207,7 @@ export default function CartPage() {
 
                             <button
                               type="button"
-                              onClick={() => removeFromCart(product.id)}
+                              onClick={() => removeFromCart(item.id)}
                               className="text-[10px] text-[#81786d] underline underline-offset-4 transition hover:text-[#a34d42]"
                             >
                               Remove
@@ -220,8 +220,6 @@ export default function CartPage() {
                 })}
               </div>
             </div>
-
-            {/* ORDER SUMMARY */}
 
             <aside className="h-fit border border-[#e0d9ce] bg-[#eeece4] p-6 sm:p-7">
               <p className="text-[10px] tracking-[0.25em] text-[#a17a43]">

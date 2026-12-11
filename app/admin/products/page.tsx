@@ -5,10 +5,30 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
+type SetOption = {
+  id: string;
+  name: string;
+  mrp: number;
+  price: number;
+};
+
+type FormSetOption = {
+  id: string;
+  name: string;
+  mrp: string;
+  price: string;
+};
+
+type Category =
+  | "bedsheet"
+  | "comforter"
+  | "pillow-covers"
+  | "ac-comforter-set";
+
 type Product = {
   id: number;
   name: string;
-  category: "bedsheet" | "comforter" | "pillow-covers" | "ac-comforter-set";
+  category: Category;
   image: string | null;
   images: string[] | null;
   price: number;
@@ -20,11 +40,12 @@ type Product = {
   stock: number;
   is_active: boolean;
   created_at: string;
+  set_options: SetOption[] | null;
 };
 
 type ProductForm = {
   name: string;
-  category: "bedsheet" | "comforter" | "pillow-covers" | "ac-comforter-set";
+  category: Category;
   mrp: string;
   price: string;
   fabric: string;
@@ -32,6 +53,59 @@ type ProductForm = {
   color: string;
   description: string;
   stock: string;
+  setOptions: FormSetOption[];
+};
+
+const getSetOptions = (category: Category): FormSetOption[] => {
+  if (category === "comforter") {
+    return [
+      { id: "only-comforter", name: "Only Comforter", mrp: "", price: "" },
+      {
+        id: "bedsheet-2-pillow",
+        name: "Comforter + Bedsheet + 2 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "elastic-2-pillow",
+        name: "Comforter + Elastic Bedsheet + 2 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+    ];
+  }
+
+  if (category === "ac-comforter-set") {
+    return [
+      { id: "only-comforter", name: "Only Comforter", mrp: "", price: "" },
+      {
+        id: "4pc-set",
+        name: "4 Pc Set - Comforter + Bedsheet + 2 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "4pc-elastic",
+        name: "4 Pc Elastic Set - Comforter + Fitted Bedsheet + 2 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "6pc-set",
+        name: "6 Pc Set - Comforter + Bedsheet + 4 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "6pc-complete",
+        name: "6 Pc Complete Set - Comforter + Fitted Bedsheet + 4 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+    ];
+  }
+
+  return [];
 };
 
 const emptyForm: ProductForm = {
@@ -44,6 +118,7 @@ const emptyForm: ProductForm = {
   color: "",
   description: "",
   stock: "0",
+  setOptions: [],
 };
 
 const PAGE_SIZE = 20;
@@ -149,8 +224,32 @@ export default function AdminProductsPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  function updateField(field: keyof ProductForm, value: string) {
+  function updateField(
+    field: Exclude<keyof ProductForm, "setOptions">,
+    value: string
+  ) {
     setForm((previous) => ({ ...previous, [field]: value }));
+  }
+
+  function updateCategory(value: Category) {
+    setForm((previous) => ({
+      ...previous,
+      category: value,
+      setOptions: getSetOptions(value),
+    }));
+  }
+
+  function updateSetOption(
+    index: number,
+    field: "mrp" | "price",
+    value: string
+  ) {
+    setForm((previous) => ({
+      ...previous,
+      setOptions: previous.setOptions.map((option, optionIndex) =>
+        optionIndex === index ? { ...option, [field]: value } : option
+      ),
+    }));
   }
 
   function resetForm() {
@@ -166,6 +265,27 @@ export default function AdminProductsPage() {
   }
 
   function editProduct(product: Product) {
+    const defaultOptions = getSetOptions(product.category);
+
+    const savedOptions = (product.set_options || []).map((option) => ({
+      id: option.id,
+      name: option.name,
+      mrp: String(option.mrp ?? ""),
+      price: String(option.price),
+    }));
+
+    const mergedOptions = defaultOptions.map((option) => {
+      const saved = savedOptions.find((item) => item.id === option.id);
+
+      return saved
+        ? {
+            ...option,
+            mrp: saved.mrp,
+            price: saved.price,
+          }
+        : option;
+    });
+
     setEditingProduct(product);
 
     setForm({
@@ -178,6 +298,7 @@ export default function AdminProductsPage() {
       color: product.color || "",
       description: product.description || "",
       stock: String(product.stock ?? 0),
+      setOptions: mergedOptions,
     });
 
     setSelectedFiles([]);
@@ -279,10 +400,7 @@ export default function AdminProductsPage() {
       return;
     }
 
-    if (
-      mrp !== null &&
-      (!Number.isFinite(mrp) || mrp <= 0)
-    ) {
+    if (mrp !== null && (!Number.isFinite(mrp) || mrp <= 0)) {
       setMessage("Valid MRP enter karo.");
       return;
     }
@@ -295,6 +413,47 @@ export default function AdminProductsPage() {
     if (!Number.isInteger(stock) || stock < 0) {
       setMessage("Stock mein valid whole number enter karo.");
       return;
+    }
+
+    const needsSetOptions =
+      form.category === "comforter" ||
+      form.category === "ac-comforter-set";
+
+    if (needsSetOptions) {
+      if (form.setOptions.length !== getSetOptions(form.category).length) {
+        setMessage("Set options load nahi hue. Category dobara select karo.");
+        return;
+      }
+
+      for (const option of form.setOptions) {
+        const optionMrp = Number(option.mrp);
+        const optionPrice = Number(option.price);
+
+        if (
+          option.mrp.trim() === "" ||
+          !Number.isFinite(optionMrp) ||
+          optionMrp <= 0
+        ) {
+          setMessage(`"${option.name}" ka valid MRP enter karo.`);
+          return;
+        }
+
+        if (
+          option.price.trim() === "" ||
+          !Number.isFinite(optionPrice) ||
+          optionPrice <= 0
+        ) {
+          setMessage(`"${option.name}" ki valid Selling Price enter karo.`);
+          return;
+        }
+
+        if (optionMrp < optionPrice) {
+          setMessage(
+            `"${option.name}" ka MRP Selling Price se kam nahi ho sakta.`
+          );
+          return;
+        }
+      }
     }
 
     setSaving(true);
@@ -312,6 +471,15 @@ export default function AdminProductsPage() {
 
       const allImages = [...existingImages, ...uploadedUrls];
 
+      const setOptions: SetOption[] = needsSetOptions
+        ? form.setOptions.map((option) => ({
+            id: option.id,
+            name: option.name,
+            mrp: Number(option.mrp),
+            price: Number(option.price),
+          }))
+        : [];
+
       const productData = {
         name: form.name.trim(),
         category: form.category,
@@ -324,6 +492,7 @@ export default function AdminProductsPage() {
         stock,
         images: allImages,
         image: allImages[0] || null,
+        set_options: setOptions,
       };
 
       let error;
@@ -503,7 +672,7 @@ export default function AdminProductsPage() {
                 </label>
                 <select
                   value={form.category}
-                  onChange={(e) => updateField("category", e.target.value)}
+                  onChange={(e) => updateCategory(e.target.value as Category)}
                   className="w-full border border-[#dedbd5] bg-white px-4 py-3 text-sm outline-none"
                 >
                   <option value="bedsheet">Bedsheet</option>
@@ -546,14 +715,14 @@ export default function AdminProductsPage() {
                   className="w-full border border-[#dedbd5] px-4 py-3 text-sm outline-none"
                 />
                 <p className="mt-1 text-[11px] text-[#8a8178]">
-                  Final price customer will pay.
+                  Base product price.
                 </p>
               </div>
 
               {form.mrp.trim() !== "" &&
                 Number(form.mrp) > Number(form.price) &&
                 Number(form.mrp) > 0 && (
-                  <div className="md:col-span-2 border border-[#e7dfd2] bg-[#faf7f0] p-4">
+                  <div className="border border-[#e7dfd2] bg-[#faf7f0] p-4 md:col-span-2">
                     <p className="text-xs tracking-wider text-[#817970]">
                       AUTOMATIC DISCOUNT PREVIEW
                     </p>
@@ -567,10 +736,73 @@ export default function AdminProductsPage() {
                     </p>
                     <p className="mt-1 text-xs text-[#817970]">
                       Customer saves ₹
-                      {(Number(form.mrp) - Number(form.price)).toLocaleString("en-IN")}
+                      {(Number(form.mrp) - Number(form.price)).toLocaleString(
+                        "en-IN"
+                      )}
                     </p>
                   </div>
                 )}
+
+              {form.setOptions.length > 0 && (
+                <div className="border border-[#ded2c1] bg-[#faf7f0] p-4 md:col-span-2">
+                  <h4 className="font-serif text-xl">
+                    Set Options & Individual Prices
+                  </h4>
+                  <p className="mb-4 mt-1 text-xs text-[#817970]">
+                    Har set ka MRP aur discounted selling price alag enter
+                    karo. Product page par MRP cut hokar selling price dikhegi.
+                  </p>
+
+                  <div className="space-y-3">
+                    {form.setOptions.map((option, index) => (
+                      <div
+                        key={option.id}
+                        className="grid gap-3 border-b border-[#e5ddd2] pb-4 sm:grid-cols-[1fr_150px_150px] sm:items-end"
+                      >
+                        <label className="text-sm sm:pb-2">
+                          {index + 1}. {option.name}
+                        </label>
+
+                        <div>
+                          <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
+                            MRP (₹)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="0.01"
+                            required
+                            value={option.mrp ?? ""}
+                            onChange={(e) =>
+                              updateSetOption(index, "mrp", e.target.value)
+                            }
+                            placeholder="Enter MRP"
+                            className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
+                            SELLING PRICE (₹)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="0.01"
+                            required
+                            value={option.price ?? ""}
+                            onChange={(e) =>
+                              updateSetOption(index, "price", e.target.value)
+                            }
+                            placeholder="Enter price"
+                            className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="mb-2 block text-xs tracking-wider">
@@ -637,8 +869,8 @@ export default function AdminProductsPage() {
                   className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-xs"
                 />
                 <p className="mt-2 text-[11px] text-[#8a8178]">
-                  Aap ek product ki multiple photos select kar sakte hain.
-                  JPG aur PNG photos automatically WebP mein convert hongi.
+                  Multiple photos select kar sakte hain. JPG aur PNG photos
+                  automatically WebP mein convert hongi.
                 </p>
               </div>
             </div>
@@ -664,7 +896,8 @@ export default function AdminProductsPage() {
                   ))}
                 </div>
                 <p className="mt-2 text-[11px] text-[#8a8178]">
-                  Nayi photos select karne par woh existing photos ke saath add hongi.
+                  Nayi photos select karne par woh existing photos ke saath
+                  add hongi.
                 </p>
               </div>
             )}
@@ -785,7 +1018,8 @@ export default function AdminProductsPage() {
                     <div className="min-w-0 flex-1">
                       <h4 className="font-serif text-lg">{product.name}</h4>
                       <p className="mt-1 text-xs capitalize text-[#817970]">
-                        {product.category} · {product.fabric || "Fabric not added"}
+                        {product.category} ·{" "}
+                        {product.fabric || "Fabric not added"}
                       </p>
                       <p className="mt-2 text-xs">
                         {hasDiscount ? (
@@ -805,8 +1039,27 @@ export default function AdminProductsPage() {
                         )}
                         {" · "}Stock: {product.stock}
                       </p>
+
+                      {product.set_options && product.set_options.length > 0 && (
+                        <div className="mt-2 space-y-1 text-[11px] text-[#817970]">
+                          {product.set_options.map((option) => (
+                            <p key={option.id}>
+                              {option.name}:{" "}
+                              <span className="line-through">
+                                ₹{Number(option.mrp).toLocaleString("en-IN")}
+                              </span>{" "}
+                              <strong className="text-[#42382e]">
+                                ₹{Number(option.price).toLocaleString("en-IN")}
+                              </strong>
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
                       <p className="mt-1 text-[11px] text-[#817970]">
-                        {product.is_active ? "Active on website" : "Hidden from website"}
+                        {product.is_active
+                          ? "Active on website"
+                          : "Hidden from website"}
                       </p>
                     </div>
 
@@ -841,7 +1094,8 @@ export default function AdminProductsPage() {
           {!loading && totalProducts > 0 && (
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-[#e3dfd8] bg-white p-4">
               <p className="text-xs text-[#817970]">
-                Page {currentPage} of {totalPages} · Showing {products.length} of {totalProducts} products
+                Page {currentPage} of {totalPages} · Showing {products.length}{" "}
+                of {totalProducts} products
               </p>
 
               <div className="flex gap-2">

@@ -10,6 +10,7 @@ type OrderItem = {
     id?: string | number;
     name?: string;
     price?: number;
+    mrp?: number;
   };
   id?: string | number;
   name?: string;
@@ -17,6 +18,14 @@ type OrderItem = {
   price?: number;
   quantity?: number;
   qty?: number;
+  selectedSet?: {
+    id: string;
+    name: string;
+    mrp: number;
+    price: number;
+  } | null;
+  unitPrice?: number;
+  unitMrp?: number;
 };
 
 type Order = {
@@ -524,31 +533,65 @@ export default function AdminOrdersPage() {
                                   item.title ||
                                   "Product";
 
+                                const selectedSet = item.selectedSet;
+
                                 const price = Number(
-                                  item.product?.price ?? item.price ?? 0
+                                  item.unitPrice ??
+                                  selectedSet?.price ??
+                                  item.product?.price ??
+                                  item.price ??
+                                  0
+                                );
+
+                                const mrp = Number(
+                                  item.unitMrp ??
+                                  selectedSet?.mrp ??
+                                  item.product?.mrp ??
+                                  price
                                 );
 
                                 const quantity = Number(
                                   item.quantity ?? item.qty ?? 1
                                 );
 
+                                const hasDiscount = mrp > price && mrp > 0;
+
                                 return (
                                   <div
                                     key={
-                                      item.product?.id ??
                                       item.id ??
+                                      item.product?.id ??
                                       `${order.id}-${index}`
                                     }
                                     className="flex justify-between gap-5 border-b border-[#ddd8d0] pb-4"
                                   >
                                     <div>
                                       <p className="font-serif text-lg">{name}</p>
+
+                                      {selectedSet?.name && (
+                                        <p className="mt-2 text-xs font-medium text-[#856b45]">
+                                          Set: {selectedSet.name}
+                                        </p>
+                                      )}
+
                                       <p className="mt-1 text-[10px] tracking-[0.15em] text-[#8a8178]">
                                         QTY: {quantity}
                                       </p>
+
+                                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                                        <span className="text-sm font-medium">
+                                          ₹{price.toLocaleString("en-IN")}
+                                        </span>
+
+                                        {hasDiscount && (
+                                          <span className="text-xs text-[#999187] line-through">
+                                            ₹{mrp.toLocaleString("en-IN")}
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
 
-                                    <p className="shrink-0 text-sm">
+                                    <p className="shrink-0 text-sm font-medium">
                                       ₹{(price * quantity).toLocaleString("en-IN")}
                                     </p>
                                   </div>

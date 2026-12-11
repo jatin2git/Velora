@@ -1,8 +1,20 @@
 
+export type SetOption = {
+  id: string;
+  name: string;
+  mrp: number;
+  price: number;
+};
+
 export type Product = {
   id: number;
   name: string;
-  category: "bedsheet" | "comforter" | "pillow-covers" | "ac-comforter-set";
+  category:
+    | "bedsheet"
+    | "comforter"
+    | "pillow-covers"
+    | "ac-comforter-set"
+    | "duvet-cover";
   image: string;
   price: number;
   mrp?: number | null;
@@ -12,6 +24,7 @@ export type Product = {
   description: string;
   stock: number;
   images?: string[];
+  setOptions?: SetOption[];
 };
 
 export const products: Product[] = [

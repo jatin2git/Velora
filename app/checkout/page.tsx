@@ -30,7 +30,7 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
 
   const subtotal = cartItems.reduce(
-    (total, item) => total + item.product.price * item.quantity,
+    (total, item) => total + item.unitPrice * item.quantity,
     0
   );
 
@@ -314,19 +314,33 @@ export default function CheckoutPage() {
                 <div className="mt-7 space-y-5 border-b border-[#d8d1c8] pb-6">
                   {cartItems.map((item) => (
                     <div
-                      key={item.product.id}
+                      key={item.id}
                       className="flex justify-between gap-5"
                     >
                       <div>
                         <p className="font-serif text-lg">
                           {item.product.name}
                         </p>
+
+                        {item.selectedSet && (
+                          <p className="mt-1 text-xs text-[#716b64]">
+                            Set: {item.selectedSet.name}
+                          </p>
+                        )}
+
                         <p className="mt-1 text-[9px] tracking-[0.15em] text-[#8a8178]">
                           QTY: {item.quantity}
                         </p>
+
+                        {item.unitMrp > item.unitPrice && (
+                          <p className="mt-1 text-xs text-[#8a8178] line-through">
+                            ₹{(item.unitMrp * item.quantity).toLocaleString("en-IN")}
+                          </p>
+                        )}
                       </div>
+
                       <p className="text-sm">
-                        ₹{item.product.price * item.quantity}
+                        ₹{(item.unitPrice * item.quantity).toLocaleString("en-IN")}
                       </p>
                     </div>
                   ))}
@@ -335,17 +349,23 @@ export default function CheckoutPage() {
                 <div className="mt-6 space-y-4">
                   <div className="flex justify-between text-sm">
                     <span className="text-[#716b64]">Subtotal</span>
-                    <span>₹{subtotal}</span>
+                    <span>₹{subtotal.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-[#716b64]">Shipping</span>
-                    <span>{shipping === 0 ? "FREE" : `₹${shipping}`}</span>
+                    <span>
+                      {shipping === 0
+                        ? "FREE"
+                        : `₹${shipping.toLocaleString("en-IN")}`}
+                    </span>
                   </div>
                 </div>
 
                 <div className="mt-6 flex justify-between border-t border-[#d8d1c8] pt-6">
                   <span className="text-[10px] tracking-[0.2em]">TOTAL</span>
-                  <span className="font-serif text-2xl">₹{total}</span>
+                  <span className="font-serif text-2xl">
+                    ₹{total.toLocaleString("en-IN")}
+                  </span>
                 </div>
 
                 {error && (

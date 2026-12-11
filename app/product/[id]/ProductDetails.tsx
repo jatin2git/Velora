@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import Header from "../../Components/Header";
-import { Product } from "../../data/products";
+import { Product, SetOption } from "../../data/products";
 import { useCart } from "../../Components/CartContext";
 import { supabase } from "../../lib/supabase";
 
@@ -15,6 +15,7 @@ export default function ProductPage() {
   const { addToCart } = useCart();
 
   const [product, setProduct] = useState<Product | null>(null);
+  const [selectedSet, setSelectedSet] = useState<SetOption | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState("");
   const [added, setAdded] = useState(false);
@@ -28,6 +29,7 @@ export default function ProductPage() {
 
       if (!Number.isFinite(productId)) {
         setProduct(null);
+        setSelectedSet(null);
         setLoading(false);
         return;
       }
@@ -42,7 +44,17 @@ export default function ProductPage() {
       if (error) {
         console.error("Product loading error:", error.message);
         setProduct(null);
+        setSelectedSet(null);
       } else if (data) {
+        const setOptions: SetOption[] = Array.isArray(data.set_options)
+          ? data.set_options.map((option: any) => ({
+              id: String(option.id),
+              name: String(option.name),
+              mrp: Number(option.mrp) || 0,
+              price: Number(option.price) || 0,
+            }))
+          : [];
+
         const formattedProduct: Product = {
           id: Number(data.id),
           name: data.name,
@@ -56,14 +68,17 @@ export default function ProductPage() {
           color: data.color || "",
           description: data.description || "",
           stock: Number(data.stock || 0),
+          setOptions,
         };
 
         setProduct(formattedProduct);
+        setSelectedSet(setOptions[0] || null);
         setSelectedImage(
           formattedProduct.images?.[0] || formattedProduct.image
         );
       } else {
         setProduct(null);
+        setSelectedSet(null);
       }
 
       setLoading(false);
@@ -74,16 +89,18 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product || product.stock <= 0) return;
+    if (product.setOptions?.length && !selectedSet) return;
 
-    addToCart(product);
+    addToCart(product, selectedSet || undefined);
     setAdded(true);
     setTimeout(() => setAdded(false), 1800);
   };
 
   const handleBuyNow = () => {
     if (!product || product.stock <= 0) return;
+    if (product.setOptions?.length && !selectedSet) return;
 
-    addToCart(product);
+    addToCart(product, selectedSet || undefined);
     router.push("/checkout");
   };
 
@@ -140,8 +157,9 @@ export default function ProductPage() {
       ]
     : productImages;
 
-  const mrp = Number(product.mrp || 0);
-  const sellingPrice = Number(product.price || 0);
+  const sellingPrice = Number(selectedSet?.price ?? product.price ?? 0);
+  const mrp = Number(selectedSet?.mrp ?? product.mrp ?? 0);
+
   const hasDiscount = mrp > sellingPrice && mrp > 0;
 
   const discountPercentage = hasDiscount
@@ -153,18 +171,23 @@ export default function ProductPage() {
   const categoryLinks: Record<string, string> = {
     bedsheet: "/bedsheet",
     comforter: "/comforter",
+    "plain-comforter": "/comforter",
     "pillow-covers": "/pillow-covers",
     "ac-comforter-set": "/ac-comforter-set",
+    "duvet-cover": "/duvet-cover",
   };
 
   const backLink = categoryLinks[product.category] || "/";
+
+  const hasSetOptions = Boolean(product.setOptions?.length);
+  const canPurchase =
+    product.stock > 0 && (!hasSetOptions || Boolean(selectedSet));
 
   return (
     <main className="min-h-screen bg-[#faf9f6] text-[#292820]">
       <Header />
 
       <section className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 sm:py-9 lg:px-12 lg:py-10">
-
         <div className="mb-7 flex items-center justify-between">
           <Link
             href={backLink}
@@ -179,11 +202,7 @@ export default function ProductPage() {
         </div>
 
         <div className="grid items-start gap-8 lg:grid-cols-[1.35fr_0.9fr] lg:gap-12 xl:gap-16">
-
-          {/* PRODUCT IMAGE GALLERY */}
-
           <div className="min-w-0">
-
             <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
               {galleryImages.length > 0 ? (
                 galleryImages.map((image, index) => (
@@ -191,9 +210,9 @@ export default function ProductPage() {
                     key={`${image}-${index}`}
                     type="button"
                     onClick={() => {
-                       setSelectedImage(image);
-                       setZoomImage(image);
-                       }}
+                      setSelectedImage(image);
+                      setZoomImage(image);
+                    }}
                     aria-label={`Select product image ${index + 1}`}
                     className={`group relative aspect-square overflow-hidden rounded-xl bg-[#eeeae2] text-left ${
                       selectedImage === image
@@ -236,10 +255,7 @@ export default function ProductPage() {
             </div>
           </div>
 
-          {/* PRODUCT INFORMATION */}
-
           <div className="lg:sticky lg:top-24">
-
             <p className="text-[10px] font-medium tracking-[0.28em] text-[#a17a43]">
               MUSKCRAVE COLLECTION
             </p>
@@ -255,8 +271,6 @@ export default function ProductPage() {
               </span>
             </div>
 
-            {/* PRODUCT DESCRIPTION */}
-
             {product.description && (
               <div className="mt-6 rounded-xl border border-[#e9e2d7] bg-white p-4 sm:p-5">
                 <p className="text-[9px] font-medium tracking-[0.2em] text-[#a17a43]">
@@ -268,11 +282,68 @@ export default function ProductPage() {
               </div>
             )}
 
-            {/* PRICE SECTION */}
+            {hasSetOptions && (
+              <div className="mt-7">
+                <p className="mb-3 text-[10px] font-medium tracking-[0.16em] text-[#81786d]">
+                  SELECT YOUR SET
+                </p>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {product.setOptions?.map((option) => {
+                    const isSelected = selectedSet?.id === option.id;
+
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSet(option);
+                          setAdded(false);
+                        }}
+                        className={`rounded-xl border px-4 py-4 text-left transition ${
+                          isSelected
+                            ? "border-[#8c6d4b] bg-[#f1ece3] ring-1 ring-[#8c6d4b]"
+                            : "border-[#ded5c6] bg-white hover:border-[#a17a43]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#292820]">
+                            {option.name}
+                          </span>
+
+                          <span
+                            className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                              isSelected
+                                ? "border-[#8c6d4b] bg-[#8c6d4b] text-white"
+                                : "border-[#c9bead]"
+                            }`}
+                          >
+                            {isSelected && (
+                              <span className="text-[10px]">✓</span>
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-[#292820]">
+                            ₹{option.price.toLocaleString("en-IN")}
+                          </span>
+
+                          {option.mrp > option.price && (
+                            <span className="text-[11px] text-[#999187] line-through">
+                              ₹{option.mrp.toLocaleString("en-IN")}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="mt-7 border-b border-[#e8e1d6] pb-6">
               <div className="flex flex-wrap items-center gap-3">
-
                 <span className="text-[27px] font-medium tracking-tight text-[#292820] sm:text-3xl">
                   ₹{sellingPrice.toLocaleString("en-IN")}
                 </span>
@@ -301,10 +372,7 @@ export default function ProductPage() {
               </p>
             </div>
 
-            {/* PRODUCT DETAILS */}
-
             <div className="mt-6 space-y-6">
-
               {product.color && (
                 <div>
                   <p className="mb-3 text-[10px] tracking-[0.16em] text-[#81786d]">
@@ -369,8 +437,6 @@ export default function ProductPage() {
               )}
             </div>
 
-            {/* AVAILABILITY */}
-
             <div className="mt-7 flex items-center justify-between border-y border-[#e8e1d6] py-4">
               <div className="flex items-center gap-2">
                 <span
@@ -390,14 +456,11 @@ export default function ProductPage() {
               )}
             </div>
 
-            {/* ACTION BUTTONS */}
-
             <div className="mt-7 space-y-3">
-
               <button
                 type="button"
                 onClick={handleBuyNow}
-                disabled={product.stock <= 0}
+                disabled={!canPurchase}
                 className="group flex w-full items-center justify-between bg-[#292820] px-6 py-[18px] text-white transition-all duration-300 hover:bg-[#a18456] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span className="text-[10px] font-medium tracking-[0.2em]">
@@ -411,7 +474,7 @@ export default function ProductPage() {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={product.stock <= 0}
+                disabled={!canPurchase}
                 className={`group flex w-full items-center justify-between border px-6 py-[17px] transition-all duration-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 ${
                   added
                     ? "border-[#68765d] bg-[#68765d] text-white"
@@ -426,10 +489,7 @@ export default function ProductPage() {
                   {added ? "✓" : "+"}
                 </span>
               </button>
-
             </div>
-
-            {/* BRAND PROMISE */}
 
             <div className="mt-6 grid grid-cols-2 gap-3">
               <div className="flex items-center gap-2 rounded-lg bg-[#f0ede6] px-3 py-3">
@@ -446,17 +506,13 @@ export default function ProductPage() {
                 </span>
               </div>
             </div>
-
           </div>
         </div>
       </section>
 
-      {/* FOOTER */}
-
       <footer className="border-t border-[#494438] bg-[#292820] text-[#f5f3ed]">
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:px-12">
           <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-4">
-
             <div className="md:col-span-2">
               <Link
                 href="/"
@@ -486,6 +542,7 @@ export default function ProductPage() {
                 <Link href="/pillow-covers" className="block transition hover:text-white">Pillow Covers</Link>
                 <Link href="/comforter" className="block transition hover:text-white">Plain Comforter</Link>
                 <Link href="/ac-comforter-set" className="block transition hover:text-white">AC Comforter Set</Link>
+                <Link href="/duvet-cover" className="block transition hover:text-white">Duvet Cover</Link>
               </div>
             </div>
 
@@ -501,7 +558,6 @@ export default function ProductPage() {
                 <p>Privacy Policy</p>
               </div>
             </div>
-
           </div>
 
           <div className="mt-10 border-t border-[#514c40] pt-6 text-center">
@@ -511,7 +567,8 @@ export default function ProductPage() {
           </div>
         </div>
       </footer>
-          {zoomImage && (
+
+      {zoomImage && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-4"
           onClick={() => setZoomImage("")}
@@ -533,7 +590,6 @@ export default function ProductPage() {
           />
         </div>
       )}
-
     </main>
   );
 }
