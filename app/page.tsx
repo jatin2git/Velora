@@ -490,9 +490,9 @@ export default function Home() {
                 </p>
 
                 <p className="flex items-center gap-3">
-                  <span>GST</span>
-                  <span>GSTIN: 06CLKPK1307D2ZJ</span>
-                </p>
+                <span className="text-green-600 font-bold">✓</span>
+                <span>GSTIN: 06CLKPK1307D2ZJ</span>
+                 </p>
               </div>
 
               <div className="mt-8 border-t border-[#514c40] pt-5">
