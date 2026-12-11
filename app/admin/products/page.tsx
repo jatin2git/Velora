@@ -46,6 +46,8 @@ const emptyForm: ProductForm = {
   stock: "0",
 };
 
+const PAGE_SIZE = 20;
+
 export default function AdminProductsPage() {
   const router = useRouter();
 
@@ -54,10 +56,17 @@ export default function AdminProductsPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [adminChecked, setAdminChecked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+
+  const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
 
   useEffect(() => {
     checkAdmin();
@@ -83,25 +92,62 @@ export default function AdminProductsPage() {
       return;
     }
 
-    await loadProducts();
+    setAdminChecked(true);
   }
 
-  async function loadProducts() {
-    setLoading(true);
+  useEffect(() => {
+    if (!adminChecked) return;
 
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("created_at", { ascending: false });
+    let cancelled = false;
 
-    if (error) {
-      setMessage("Products load nahi ho paye: " + error.message);
-    } else {
-      setProducts((data || []) as Product[]);
+    async function fetchProducts() {
+      setLoading(true);
+
+      const from = (currentPage - 1) * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+
+      let query = supabase
+        .from("products")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false });
+
+      if (filter !== "all") {
+        query = query.eq("category", filter);
+      }
+
+      if (searchQuery) {
+        query = query.ilike("name", `%${searchQuery}%`);
+      }
+
+      const { data, error, count } = await query.range(from, to);
+
+      if (cancelled) return;
+
+      if (error) {
+        setMessage("Products load nahi ho paye: " + error.message);
+      } else {
+        setProducts((data || []) as Product[]);
+        setTotalProducts(count || 0);
+      }
+
+      setLoading(false);
     }
 
-    setLoading(false);
-  }
+    fetchProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adminChecked, currentPage, filter, searchQuery, refreshKey]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery(search.trim());
+      setCurrentPage(1);
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   function updateField(field: keyof ProductForm, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -144,24 +190,72 @@ export default function AdminProductsPage() {
 
     for (let i = 0; i < selectedFiles.length; i++) {
       const file = selectedFiles[i];
-      const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
-      const filePath = `${Date.now()}-${i}-${safeName}`;
 
-      const { data, error } = await supabase.storage
-        .from("product-images")
-        .upload(filePath, file, {
-          upsert: false,
-        });
-
-      if (error) {
-        throw new Error("Image upload failed: " + error.message);
+      if (!["image/jpeg", "image/png"].includes(file.type)) {
+        throw new Error("Sirf JPG, JPEG aur PNG photos upload karo.");
       }
 
-      const { data: publicData } = supabase.storage
-        .from("product-images")
-        .getPublicUrl(data.path);
+      const bitmap = await createImageBitmap(file);
 
-      uploadedUrls.push(publicData.publicUrl);
+      try {
+        const maxDimension = 1600;
+        const scale = Math.min(
+          1,
+          maxDimension / Math.max(bitmap.width, bitmap.height)
+        );
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          throw new Error("Image processing nahi ho payi.");
+        }
+
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        const blob = await new Promise<Blob | null>((resolve) => {
+          canvas.toBlob(resolve, "image/webp", 0.82);
+        });
+
+        if (!blob) {
+          throw new Error("WebP conversion failed.");
+        }
+
+        const optimizedFile = new File(
+          [blob],
+          `${file.name.replace(/\.[^/.]+$/, "")}.webp`,
+          { type: "image/webp" }
+        );
+
+        const safeName = optimizedFile.name.replace(
+          /[^a-zA-Z0-9.-]/g,
+          "-"
+        );
+
+        const filePath = `${Date.now()}-${i}-${safeName}`;
+
+        const { data, error } = await supabase.storage
+          .from("product-images")
+          .upload(filePath, optimizedFile, {
+            upsert: false,
+            contentType: "image/webp",
+          });
+
+        if (error) {
+          throw new Error("Image upload failed: " + error.message);
+        }
+
+        const { data: publicData } = supabase.storage
+          .from("product-images")
+          .getPublicUrl(data.path);
+
+        uploadedUrls.push(publicData.publicUrl);
+      } finally {
+        bitmap.close();
+      }
     }
 
     return uploadedUrls;
@@ -260,7 +354,8 @@ export default function AdminProductsPage() {
       );
 
       resetForm();
-      await loadProducts();
+      setCurrentPage(1);
+      setRefreshKey((previous) => previous + 1);
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Something went wrong."
@@ -292,7 +387,12 @@ export default function AdminProductsPage() {
     }
 
     setMessage("Product delete ho gaya.");
-    await loadProducts();
+
+    if (products.length === 1 && currentPage > 1) {
+      setCurrentPage((previous) => previous - 1);
+    } else {
+      setRefreshKey((previous) => previous + 1);
+    }
   }
 
   async function toggleActive(product: Product) {
@@ -306,24 +406,19 @@ export default function AdminProductsPage() {
       return;
     }
 
-    await loadProducts();
+    setMessage(
+      product.is_active
+        ? "Product website se hide ho gaya."
+        : "Product website par active ho gaya."
+    );
+
+    setRefreshKey((previous) => previous + 1);
   }
 
   async function logout() {
     await supabase.auth.signOut();
     router.replace("/admin/login");
   }
-
-  const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.name
-      .toLowerCase()
-      .includes(search.toLowerCase());
-
-    const matchesCategory =
-      filter === "all" || product.category === filter;
-
-    return matchesSearch && matchesCategory;
-  });
 
   return (
     <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
@@ -408,9 +503,7 @@ export default function AdminProductsPage() {
                 </label>
                 <select
                   value={form.category}
-                  onChange={(e) =>
-                    updateField("category", e.target.value)
-                  }
+                  onChange={(e) => updateField("category", e.target.value)}
                   className="w-full border border-[#dedbd5] bg-white px-4 py-3 text-sm outline-none"
                 >
                   <option value="bedsheet">Bedsheet</option>
@@ -536,7 +629,7 @@ export default function AdminProductsPage() {
                 <input
                   id="product-images"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png"
                   multiple
                   onChange={(e) =>
                     setSelectedFiles(Array.from(e.target.files || []))
@@ -545,6 +638,7 @@ export default function AdminProductsPage() {
                 />
                 <p className="mt-2 text-[11px] text-[#8a8178]">
                   Aap ek product ki multiple photos select kar sakte hain.
+                  JPG aur PNG photos automatically WebP mein convert hongi.
                 </p>
               </div>
             </div>
@@ -588,9 +682,7 @@ export default function AdminProductsPage() {
               <textarea
                 rows={4}
                 value={form.description}
-                onChange={(e) =>
-                  updateField("description", e.target.value)
-                }
+                onChange={(e) => updateField("description", e.target.value)}
                 placeholder="Write product description..."
                 className="w-full border border-[#dedbd5] px-4 py-3 text-sm outline-none"
               />
@@ -615,12 +707,12 @@ export default function AdminProductsPage() {
             <div>
               <h3 className="font-serif text-2xl">All Products</h3>
               <p className="mt-1 text-xs text-[#8a8178]">
-                {products.length} products in your database
+                {totalProducts} products in your database
               </p>
             </div>
 
             <button
-              onClick={loadProducts}
+              onClick={() => setRefreshKey((previous) => previous + 1)}
               className="border border-[#d8d1c8] px-4 py-2 text-xs transition hover:bg-white"
             >
               REFRESH
@@ -637,7 +729,10 @@ export default function AdminProductsPage() {
 
             <select
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               className="border border-[#dedbd5] bg-white px-4 py-3 text-sm outline-none"
             >
               <option value="all">All Categories</option>
@@ -652,13 +747,13 @@ export default function AdminProductsPage() {
             <div className="bg-white p-10 text-center text-sm">
               Loading products...
             </div>
-          ) : filteredProducts.length === 0 ? (
+          ) : products.length === 0 ? (
             <div className="bg-white p-10 text-center text-sm text-[#817970]">
               No products found.
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredProducts.map((product) => {
+              {products.map((product) => {
                 const hasDiscount =
                   product.mrp !== null &&
                   Number(product.mrp) > Number(product.price);
@@ -681,6 +776,7 @@ export default function AdminProductsPage() {
                         <img
                           src={product.image}
                           alt={product.name}
+                          loading="lazy"
                           className="h-full w-full object-cover"
                         />
                       )}
@@ -739,6 +835,34 @@ export default function AdminProductsPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {!loading && totalProducts > 0 && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-[#e3dfd8] bg-white p-4">
+              <p className="text-xs text-[#817970]">
+                Page {currentPage} of {totalPages} · Showing {products.length} of {totalProducts} products
+              </p>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage((previous) => previous - 1)}
+                  className="border border-[#d8d1c8] px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  PREVIOUS
+                </button>
+
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((previous) => previous + 1)}
+                  className="border border-[#d8d1c8] px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  NEXT
+                </button>
+              </div>
             </div>
           )}
         </section>
