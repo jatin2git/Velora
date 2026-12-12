@@ -11,7 +11,7 @@ type Profile = {
   phone: string;
 };
 
-type Mode = "login" | "signup" | "forgot" | "reset";
+type Mode = "login" | "signup";
 
 export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -24,20 +24,15 @@ export default function AccountPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
   const [password, setPassword] = useState("");
-  const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-
-    if (params.get("mode") === "reset") {
-      setMode("reset");
-    }
-
     const getInitialSession = async () => {
       const { data } = await supabase.auth.getSession();
       setUser(data.session?.user ?? null);
@@ -66,18 +61,19 @@ export default function AccountPage() {
         .maybeSingle();
 
       if (error) {
-  console.error("Profile loading error:", error.message);
-  return;
-}
+        console.error("Profile loading error:", error.message);
+        return;
+      }
 
-if (data) {
-  setProfile({
-    full_name: data.full_name || "",
-    phone: data.phone || "",
-  });
-  setFullName(data.full_name || "");
-  setPhone(data.phone || "");
-}
+      if (data) {
+        setProfile({
+          full_name: data.full_name || "",
+          phone: data.phone || "",
+        });
+
+        setFullName(data.full_name || "");
+        setPhone(data.phone || "");
+      }
     };
 
     fetchProfile();
@@ -93,15 +89,40 @@ if (data) {
     resetMessages();
     setSubmitting(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const response = await fetch("/api/account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "login",
+          phone,
+          password,
+        }),
+      });
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setMessage("Login successful.");
+      const result = await response.json();
+
+      if (!response.ok || !result.session) {
+        setError(result.error || "Login failed. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token,
+      });
+
+      if (sessionError) {
+        setError("Login could not be completed. Please try again.");
+      } else {
+        setMessage("Welcome back to MuskCrave!");
+        setPassword("");
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
     }
 
     setSubmitting(false);
@@ -112,74 +133,65 @@ if (data) {
     resetMessages();
     setSubmitting(true);
 
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          full_name: fullName.trim(),
-          phone: phone.trim(),
+    try {
+      const signupResponse = await fetch("/api/account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-        emailRedirectTo: `${window.location.origin}/account`,
-      },
-    });
+        body: JSON.stringify({
+          action: "signup",
+          fullName,
+          phone,
+          password,
+        }),
+      });
 
-    if (error) {
-      setError(error.message);
-    } else if (data.session) {
-      setMessage("Your account has been created successfully.");
-    } else {
-      setMessage(
-        "Account created! Please check your email and verify your account before logging in."
-      );
-      setMode("login");
-      setPassword("");
-    }
+      const signupResult = await signupResponse.json();
 
-    setSubmitting(false);
-  };
-
-  const handleForgotPassword = async (
-    e: FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
-    resetMessages();
-    setSubmitting(true);
-
-    const { error } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      {
-        redirectTo: `${window.location.origin}/account?mode=reset`,
+      if (!signupResponse.ok) {
+        setError(signupResult.error || "Account could not be created.");
+        setSubmitting(false);
+        return;
       }
-    );
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setMessage("Password reset link has been sent to your email.");
-    }
+      const loginResponse = await fetch("/api/account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "login",
+          phone,
+          password,
+        }),
+      });
 
-    setSubmitting(false);
-  };
+      const loginResult = await loginResponse.json();
 
-  const handleResetPassword = async (
-    e: FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
-    resetMessages();
-    setSubmitting(true);
+      if (!loginResponse.ok || !loginResult.session) {
+        setMessage("Account created successfully. Please sign in.");
+        setMode("login");
+        setPassword("");
+        setSubmitting(false);
+        return;
+      }
 
-    const { error } = await supabase.auth.updateUser({
-      password,
-    });
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: loginResult.session.access_token,
+        refresh_token: loginResult.session.refresh_token,
+      });
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setMessage("Your password has been updated successfully.");
-      setMode("login");
-      setPassword("");
-      window.history.replaceState({}, "", "/account");
+      if (sessionError) {
+        setMessage("Account created. Please sign in.");
+        setMode("login");
+        setPassword("");
+      } else {
+        setMessage("Your MuskCrave account is ready!");
+        setPassword("");
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
     }
 
     setSubmitting(false);
@@ -189,16 +201,24 @@ if (data) {
     e: FormEvent<HTMLFormElement>
   ) => {
     e.preventDefault();
+
     if (!user) return;
 
     resetMessages();
     setSubmitting(true);
 
+    const name = fullName.trim();
+
+    if (!name || name.length > 100) {
+      setError("Please enter a valid full name.");
+      setSubmitting(false);
+      return;
+    }
+
     const { error } = await supabase
       .from("profiles")
       .update({
-        full_name: fullName.trim(),
-        phone: phone.trim(),
+        full_name: name,
         updated_at: new Date().toISOString(),
       })
       .eq("id", user.id);
@@ -207,10 +227,11 @@ if (data) {
       setError(error.message);
     } else {
       setProfile({
-        full_name: fullName.trim(),
-        phone: phone.trim(),
+        ...profile,
+        full_name: name,
       });
-      setMessage("Profile updated successfully.");
+
+      setMessage("Your personal details have been updated.");
     }
 
     setSubmitting(false);
@@ -218,355 +239,324 @@ if (data) {
 
   const handleLogout = async () => {
     resetMessages();
+
     const { error } = await supabase.auth.signOut();
 
     if (error) {
       setError(error.message);
     } else {
-      setMode("login");
       setPassword("");
-      setEmail("");
+      setFullName("");
+      setPhone("");
+      setProfile({
+        full_name: "",
+        phone: "",
+      });
       setMessage("You have been logged out.");
+      setMode("login");
     }
   };
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f8f6f2] text-[#303a32]">
-        Loading your account...
-      </main>
-    );
-  }
-
-  if (user && mode !== "reset") {
-    return (
-      <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
-        <header className="border-b border-[#dedbd5] bg-[#f4f5f0] px-5 py-5">
-          <div className="mx-auto flex max-w-6xl items-center justify-between">
-            <Link
-              href="/"
-              className="font-serif text-2xl tracking-[0.2em]"
-            >
-              MuskCrave
-            </Link>
-
-            <Link
-              href="/"
-              className="text-sm transition hover:text-[#8d8277]"
-            >
-              Continue Shopping
-            </Link>
-          </div>
-        </header>
-
-        <section className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
-          <p className="text-xs tracking-[0.3em] text-[#8a8178]">
-            CUSTOMER ACCOUNT
-          </p>
-
-          <h1 className="mt-3 font-serif text-4xl sm:text-5xl">
-            My Account
-          </h1>
-
-          <p className="mt-3 text-sm text-[#716b64]">
-            Welcome back, {profile.full_name || user.email}
-          </p>
-
-          {message && (
-            <p className="mt-5 border border-[#c9d5c6] bg-[#edf2e9] p-3 text-sm text-[#405a3c]">
-              {message}
-            </p>
-          )}
-
-          {error && (
-            <p className="mt-5 border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
-
-          <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.5fr]">
-            <div className="border border-[#dedbd5] bg-white p-6 sm:p-8">
-              <h2 className="font-serif text-2xl">Account Details</h2>
-
-              <p className="mt-5 break-all text-sm text-[#716b64]">
-                {user.email}
-              </p>
-
-              <div className="mt-8 border-t border-[#e5e0d9] pt-6">
-                <button
-                  onClick={handleLogout}
-                  className="w-full border border-[#303a32] px-5 py-3 text-xs tracking-[0.15em] transition hover:bg-[#303a32] hover:text-white"
-                >
-                  LOG OUT
-                </button>
-              </div>
-            </div>
-
-            <div className="border border-[#dedbd5] bg-white p-6 sm:p-8">
-              <h2 className="font-serif text-2xl">Personal Information</h2>
-
-              <form
-                onSubmit={handleProfileUpdate}
-                className="mt-6 space-y-5"
-              >
-                <div>
-                  <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
-                    FULL NAME
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full border border-[#dedbd5] bg-[#fdfcf9] px-4 py-3 text-sm outline-none focus:border-[#8d8277]"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
-                    EMAIL ADDRESS
-                  </label>
-                  <input
-                    type="email"
-                    value={user.email || ""}
-                    disabled
-                    className="w-full border border-[#dedbd5] bg-[#f0eee9] px-4 py-3 text-sm text-[#777] outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
-                    MOBILE NUMBER
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Enter mobile number"
-                    className="w-full border border-[#dedbd5] bg-[#fdfcf9] px-4 py-3 text-sm outline-none focus:border-[#8d8277]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full bg-[#303a32] px-5 py-3 text-xs tracking-[0.15em] text-white transition hover:bg-[#485448] disabled:opacity-50"
-                >
-                  {submitting ? "SAVING..." : "SAVE CHANGES"}
-                </button>
-              </form>
-            </div>
-          </div>
-        </section>
+      <main className="flex min-h-screen items-center justify-center bg-[#F5F0E7] text-[#42382E]">
+        <p className="text-sm tracking-widest">LOADING YOUR ACCOUNT...</p>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
-      <header className="border-b border-[#dedbd5] bg-[#f4f5f0] px-5 py-5">
+    <main className="min-h-screen bg-[#F5F0E7] text-[#42382E]">
+      <header className="border-b border-[#DED2C1] bg-[#FFFCF7] px-5 py-5">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link
             href="/"
-            className="font-serif text-2xl tracking-[0.2em]"
+            className="font-serif text-2xl tracking-[0.18em] sm:text-3xl"
           >
             MuskCrave
           </Link>
 
           <Link
             href="/"
-            className="text-sm transition hover:text-[#8d8277]"
+            className="text-xs tracking-wider text-[#8C6D4B] transition hover:text-[#42382E] sm:text-sm"
           >
-            Back to Store
+            CONTINUE SHOPPING
           </Link>
         </div>
       </header>
 
-      <section className="flex min-h-[75vh] items-center justify-center px-5 py-12">
-        <div className="w-full max-w-md border border-[#dedbd5] bg-white p-7 shadow-sm sm:p-10">
-          <p className="text-center text-[10px] tracking-[0.3em] text-[#8a8178]">
+      <section className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
+        <div className="mb-10 text-center">
+          <p className="text-[10px] tracking-[0.35em] text-[#8C6D4B]">
             THE ART OF TEXTILES
           </p>
 
-          <h1 className="mt-4 text-center font-serif text-4xl">
-            {mode === "signup"
-              ? "Create Account"
-              : mode === "forgot"
-              ? "Forgot Password"
-              : mode === "reset"
-              ? "Reset Password"
-              : "Welcome Back"}
+          <h1 className="mt-4 font-serif text-4xl sm:text-5xl">
+            {user ? "My Account" : "Welcome to MuskCrave"}
           </h1>
 
-          <p className="mt-3 text-center text-sm text-[#716b64]">
-            {mode === "signup"
-              ? "Create your MuskCrave customer account."
-              : mode === "forgot"
-              ? "Enter your email to receive a password reset link."
-              : mode === "reset"
-              ? "Choose a new password for your account."
-              : "Sign in to access your MuskCrave account."}
+          <p className="mt-3 text-sm text-[#817568]">
+            {user
+              ? `Welcome back, ${profile.full_name || "Customer"}`
+              : "Your personal space for a beautiful shopping experience."}
           </p>
+        </div>
 
-          {message && (
-            <p className="mt-6 border border-[#c9d5c6] bg-[#edf2e9] p-3 text-sm text-[#405a3c]">
-              {message}
-            </p>
-          )}
+        {message && (
+          <div className="mx-auto mb-6 max-w-2xl border border-[#C4A989] bg-[#F0E9DD] px-5 py-3 text-sm text-[#66513B]">
+            {message}
+          </div>
+        )}
 
-          {error && (
-            <p className="mt-6 border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+        {error && (
+          <div className="mx-auto mb-6 max-w-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
-          <form
-            onSubmit={
-              mode === "signup"
-                ? handleSignup
-                : mode === "forgot"
-                ? handleForgotPassword
-                : mode === "reset"
-                ? handleResetPassword
-                : handleLogin
-            }
-            className="mt-8 space-y-5"
-          >
-            {mode === "signup" && (
-              <>
+        {user ? (
+          <div className="grid gap-6 lg:grid-cols-[0.8fr_1.5fr]">
+            <div className="space-y-6">
+              <div className="border border-[#DED2C1] bg-[#FFFCF7] p-7 sm:p-8">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F0E9DD] font-serif text-2xl text-[#8C6D4B]">
+                  {(profile.full_name || "M").charAt(0).toUpperCase()}
+                </div>
+
+                <h2 className="mt-5 font-serif text-2xl">
+                  {profile.full_name || "MuskCrave Customer"}
+                </h2>
+
+                <p className="mt-2 text-sm text-[#817568]">
+                  +91 {profile.phone.replace(/^\+91/, "")}
+                </p>
+
+                <div className="mt-7 border-t border-[#DED2C1] pt-6">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full border border-[#42382E] px-5 py-3 text-xs tracking-[0.18em] transition hover:bg-[#42382E] hover:text-white"
+                  >
+                    LOG OUT
+                  </button>
+                </div>
+              </div>
+
+              <div className="border border-[#DED2C1] bg-[#FFFCF7] p-7">
+                <p className="text-[10px] tracking-[0.25em] text-[#8C6D4B]">
+                  YOUR ACCOUNT
+                </p>
+
+                <h3 className="mt-3 font-serif text-2xl">
+                  My Orders
+                </h3>
+
+                <p className="mt-3 text-sm leading-6 text-[#817568]">
+                  Your order history will be available here once secure
+                  account-to-order linking is set up.
+                </p>
+              </div>
+            </div>
+
+            <div className="border border-[#DED2C1] bg-[#FFFCF7] p-7 sm:p-10">
+              <p className="text-[10px] tracking-[0.25em] text-[#8C6D4B]">
+                ACCOUNT INFORMATION
+              </p>
+
+              <h2 className="mt-3 font-serif text-3xl">
+                Personal Details
+              </h2>
+
+              <p className="mt-2 text-sm text-[#817568]">
+                Keep your contact information up to date.
+              </p>
+
+              <form
+                onSubmit={handleProfileUpdate}
+                className="mt-8 space-y-6"
+              >
                 <div>
-                  <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
+                  <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
                     FULL NAME
                   </label>
+
                   <input
                     type="text"
                     required
+                    maxLength={100}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Your full name"
-                    className="w-full border border-[#dedbd5] px-4 py-3 text-sm outline-none focus:border-[#8d8277]"
+                    className="w-full border border-[#DED2C1] bg-[#FFFCF7] px-4 py-3.5 text-sm outline-none transition focus:border-[#8C6D4B]"
+                    placeholder="Enter your full name"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
+                  <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
                     MOBILE NUMBER
                   </label>
+
                   <input
                     type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Your mobile number"
-                    className="w-full border border-[#dedbd5] px-4 py-3 text-sm outline-none focus:border-[#8d8277]"
+                    value={profile.phone}
+                    disabled
+                    className="w-full border border-[#DED2C1] bg-[#F5F0E7] px-4 py-3.5 text-sm text-[#817568] outline-none"
+                  />
+
+                  <p className="mt-2 text-xs text-[#9A8D7E]">
+                    Mobile number cannot be changed from this page.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full bg-[#42382E] px-5 py-4 text-xs tracking-[0.2em] text-white transition hover:bg-[#66513B] disabled:opacity-50"
+                >
+                  {submitting ? "SAVING..." : "SAVE CHANGES"}
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-md border border-[#DED2C1] bg-[#FFFCF7] p-7 shadow-sm sm:p-10">
+            <div className="flex justify-center border-b border-[#DED2C1] pb-6">
+              <button
+                onClick={() => {
+                  resetMessages();
+                  setMode("login");
+                }}
+                className={`px-6 pb-3 text-xs tracking-[0.16em] ${
+                  mode === "login"
+                    ? "border-b-2 border-[#8C6D4B] text-[#42382E]"
+                    : "text-[#9A8D7E]"
+                }`}
+              >
+                SIGN IN
+              </button>
+
+              <button
+                onClick={() => {
+                  resetMessages();
+                  setMode("signup");
+                }}
+                className={`px-6 pb-3 text-xs tracking-[0.16em] ${
+                  mode === "signup"
+                    ? "border-b-2 border-[#8C6D4B] text-[#42382E]"
+                    : "text-[#9A8D7E]"
+                }`}
+              >
+                CREATE ACCOUNT
+              </button>
+            </div>
+
+            <h2 className="mt-8 text-center font-serif text-3xl">
+              {mode === "signup" ? "Join MuskCrave" : "Welcome Back"}
+            </h2>
+
+            <p className="mt-3 text-center text-sm text-[#817568]">
+              {mode === "signup"
+                ? "Create your account using your mobile number."
+                : "Sign in using your registered mobile number."}
+            </p>
+
+            <form
+              onSubmit={mode === "signup" ? handleSignup : handleLogin}
+              className="mt-8 space-y-5"
+            >
+              {mode === "signup" && (
+                <div>
+                  <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
+                    FULL NAME
+                  </label>
+
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full border border-[#DED2C1] bg-white px-4 py-3.5 text-sm outline-none transition focus:border-[#8C6D4B]"
                   />
                 </div>
-              </>
-            )}
+              )}
 
-            {mode !== "reset" && (
               <div>
-                <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
-                  EMAIL ADDRESS
+                <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
+                  MOBILE NUMBER
                 </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  className="w-full border border-[#dedbd5] px-4 py-3 text-sm outline-none focus:border-[#8d8277]"
-                />
-              </div>
-            )}
 
-            {mode !== "forgot" && (
+                <div className="flex border border-[#DED2C1] bg-white focus-within:border-[#8C6D4B]">
+                  <span className="flex items-center border-r border-[#DED2C1] px-4 text-sm text-[#817568]">
+                    +91
+                  </span>
+
+                  <input
+                    type="tel"
+                    required
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) =>
+                      setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                    }
+                    placeholder="10-digit mobile number"
+                    className="min-w-0 flex-1 px-4 py-3.5 text-sm outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="mb-2 block text-xs tracking-wider text-[#716b64]">
-                  {mode === "reset" ? "NEW PASSWORD" : "PASSWORD"}
+                <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
+                  PASSWORD
                 </label>
 
                 <div className="relative">
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
-                    className="w-full border border-[#dedbd5] px-4 py-3 pr-16 text-sm outline-none focus:border-[#8d8277]"
+                    placeholder="Minimum 8 characters"
+                    className="w-full border border-[#DED2C1] bg-white px-4 py-3.5 pr-16 text-sm outline-none transition focus:border-[#8C6D4B]"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#716b64] hover:text-black"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] tracking-wider text-[#8C6D4B]"
                   >
                     {showPassword ? "HIDE" : "SHOW"}
                   </button>
                 </div>
               </div>
-            )}
 
-            {mode === "login" && (
-              <div className="text-right">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetMessages();
-                    setMode("forgot");
-                  }}
-                  className="text-xs text-[#716b64] underline underline-offset-4 hover:text-black"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full bg-[#303a32] px-5 py-4 text-xs tracking-[0.2em] text-white transition duration-300 hover:bg-[#485448] disabled:opacity-50"
-            >
-              {submitting
-                ? "PLEASE WAIT..."
-                : mode === "signup"
-                ? "CREATE ACCOUNT"
-                : mode === "forgot"
-                ? "SEND RESET LINK"
-                : mode === "reset"
-                ? "UPDATE PASSWORD"
-                : "SIGN IN"}
-            </button>
-          </form>
-
-          <div className="mt-7 border-t border-[#e5e0d9] pt-6 text-center">
-            {mode === "login" ? (
-              <p className="text-sm text-[#716b64]">
-                New to MuskCrave?{" "}
-                <button
-                  onClick={() => {
-                    resetMessages();
-                    setMode("signup");
-                  }}
-                  className="font-medium text-[#303a32] underline underline-offset-4"
-                >
-                  Create Account
-                </button>
-              </p>
-            ) : (
               <button
-                onClick={() => {
-                  resetMessages();
-                  setMode("login");
-                }}
-                className="text-sm text-[#303a32] underline underline-offset-4"
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-[#42382E] px-5 py-4 text-xs tracking-[0.2em] text-white transition hover:bg-[#66513B] disabled:opacity-50"
               >
-                Back to Sign In
+                {submitting
+                  ? "PLEASE WAIT..."
+                  : mode === "signup"
+                  ? "CREATE MY ACCOUNT"
+                  : "SIGN IN"}
               </button>
-            )}
+            </form>
+
+            <p className="mt-6 text-center text-xs leading-6 text-[#9A8D7E]">
+              By continuing, you agree to use your own mobile number
+              and keep your password private.
+            </p>
           </div>
-        </div>
+        )}
       </section>
+
+      <footer className="border-t border-[#DED2C1] px-5 py-6 text-center">
+        <p className="text-[10px] tracking-[0.2em] text-[#9A8D7E]">
+          MUSKCRAVE · THE ART OF TEXTILES
+        </p>
+      </footer>
     </main>
   );
 }

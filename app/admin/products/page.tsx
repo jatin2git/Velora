@@ -29,6 +29,7 @@ type Product = {
   id: number;
   name: string;
   category: Category;
+  hsn_code: string | null;
   image: string | null;
   images: string[] | null;
   price: number;
@@ -46,6 +47,7 @@ type Product = {
 type ProductForm = {
   name: string;
   category: Category;
+  hsnCode: string;
   mrp: string;
   price: string;
   fabric: string;
@@ -111,6 +113,7 @@ const getSetOptions = (category: Category): FormSetOption[] => {
 const emptyForm: ProductForm = {
   name: "",
   category: "bedsheet",
+  hsnCode: "6304",
   mrp: "",
   price: "0",
   fabric: "",
@@ -291,6 +294,7 @@ export default function AdminProductsPage() {
     setForm({
       name: product.name,
       category: product.category,
+      hsnCode: "6304",
       mrp: product.mrp ? String(product.mrp) : "",
       price: String(product.price ?? 0),
       fabric: product.fabric || "",
@@ -483,6 +487,7 @@ export default function AdminProductsPage() {
       const productData = {
         name: form.name.trim(),
         category: form.category,
+        hsn_code: "6304",
         mrp,
         price,
         fabric: form.fabric.trim(),
@@ -682,6 +687,18 @@ export default function AdminProductsPage() {
                 </select>
               </div>
 
+              <div>
+  <label className="mb-2 block text-xs tracking-wider">
+    HSN CODE
+  </label>
+  <select
+    value="6304"
+    disabled
+    className="w-full border border-[#dedbd5] bg-[#f8f6f2] px-4 py-3 text-sm outline-none"
+  >
+    <option value="6304">6304 - Other furnishing articles</option>
+  </select>
+</div>
               <div>
                 <label className="mb-2 block text-xs tracking-wider">
                   MRP / ORIGINAL PRICE (₹)
@@ -1020,6 +1037,9 @@ export default function AdminProductsPage() {
                       <p className="mt-1 text-xs capitalize text-[#817970]">
                         {product.category} ·{" "}
                         {product.fabric || "Fabric not added"}
+                      </p>
+                      <p className="mt-1 text-xs text-[#817970]">
+                        HSN: {product.hsn_code || "Not added"}
                       </p>
                       <p className="mt-2 text-xs">
                         {hasDiscount ? (
