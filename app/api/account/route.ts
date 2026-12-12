@@ -2,30 +2,35 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  }
-);
-
-const supabasePublic = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  }
-);
-
 export async function POST(request: Request) {
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+    if (!supabaseUrl || !serviceKey || !publicKey) {
+      console.error("Supabase environment variables are missing.");
+
+      return NextResponse.json(
+        { error: "Server configuration error. Please try again later." },
+        { status: 500 }
+      );
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
+
+    const supabasePublic = createClient(supabaseUrl, publicKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
+
     const { action, fullName, phone, password } = await request.json();
 
     const cleanPhone = String(phone || "").replace(/\D/g, "");
@@ -68,7 +73,10 @@ export async function POST(request: Request) {
 
       if (error || !data.user) {
         return NextResponse.json(
-          { error: "Account could not be created. This mobile number may already be registered." },
+          {
+            error:
+              "Account could not be created. This mobile number may already be registered.",
+          },
           { status: 400 }
         );
       }
@@ -118,7 +126,9 @@ export async function POST(request: Request) {
       { error: "Invalid request." },
       { status: 400 }
     );
-  } catch {
+  } catch (error) {
+    console.error("Account API error:", error);
+
     return NextResponse.json(
       { error: "Something went wrong. Please try again." },
       { status: 500 }
