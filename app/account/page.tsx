@@ -424,7 +424,7 @@ export default function AccountPage() {
                   resetMessages();
                   setMode("login");
                 }}
-                className={`px-6 pb-3 text-xs tracking-[0.16em] ${
+                className={`whitespace-nowrap px-3 pb-3 text-xs tracking-[0.12em] sm:px-6 sm:tracking-[0.16em] ${
                   mode === "login"
                     ? "border-b-2 border-[#8C6D4B] text-[#42382E]"
                     : "text-[#9A8D7E]"
@@ -438,7 +438,7 @@ export default function AccountPage() {
                   resetMessages();
                   setMode("signup");
                 }}
-                className={`px-6 pb-3 text-xs tracking-[0.16em] ${
+                className={`whitespace-nowrap px-3 pb-3 text-xs tracking-[0.12em] sm:px-6 sm:tracking-[0.16em] ${
                   mode === "signup"
                     ? "border-b-2 border-[#8C6D4B] text-[#42382E]"
                     : "text-[#9A8D7E]"

@@ -1,6 +1,13 @@
 
 import type { Metadata } from "next";
 import CategoryPage from "../Components/CategoryPage";
+import { CategorySeo } from "../lib/seo";
+
+// Refresh the structured product list hourly.
+export const revalidate = 3600;
+
+const SEO_DESCRIPTION =
+  "Shop premium duvet covers at MuskCrave. Explore elegant designs and comfortable fabrics to refresh your bedroom with style and everyday comfort.";
 
 export const metadata: Metadata = {
   title: "Premium Duvet Covers Online in India",
@@ -18,10 +25,21 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/duvet-cover",
   },
+
+  openGraph: {
+    title: "Duvet Covers | MuskCrave",
+    description: SEO_DESCRIPTION,
+    url: "https://muskcrave.com/duvet-cover",
+    siteName: "MuskCrave",
+    type: "website",
+    locale: "en_IN",
+  },
 };
 
-export default function DuvetCoverPage() {
+export default async function DuvetCoverPage() {
   return (
+    <>
+    <CategorySeo category="duvet-cover" name="Duvet Covers" path="/duvet-cover" description={SEO_DESCRIPTION} />
     <CategoryPage
       category="duvet-cover"
       title="DUVET COVER"
@@ -35,5 +53,6 @@ export default function DuvetCoverPage() {
         </>
       }
     />
+    </>
   );
 }

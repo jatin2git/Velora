@@ -1,6 +1,15 @@
 
 import type { Metadata } from "next";
 import { supabase } from "../../lib/supabase";
+import { breadcrumbJsonLd, JsonLd, returnPolicyJsonLd, SITE_URL } from "../../lib/seo";
+
+const CATEGORY_INFO: Record<string, { name: string; path: string }> = {
+  bedsheet: { name: "Bedsheets", path: "/bedsheet" },
+  comforter: { name: "Plain Comforters", path: "/comforter" },
+  "ac-comforter-set": { name: "AC Comforter Sets", path: "/ac-comforter-set" },
+  "pillow-covers": { name: "Pillow Covers", path: "/pillow-covers" },
+  "duvet-cover": { name: "Duvet Covers", path: "/duvet-cover" },
+};
 import ProductDetails from "./ProductDetails";
 
 type Props = {
@@ -37,7 +46,7 @@ export async function generateMetadata({
 
   if (!product) {
     return {
-      title: "Product Not Found | MuskCrave",
+      title: "Product Not Found",
       robots: {
         index: false,
         follow: false,
@@ -47,24 +56,45 @@ export async function generateMetadata({
 
   const name = String(product.name || "Premium Home Textile");
 
+  const category = CATEGORY_INFO[product.category]?.name;
+  const details = [product.fabric, product.size, product.color]
+    .filter(Boolean)
+    .join(", ");
+  const price = Number(product.price) > 0
+    ? ` at ₹${Number(product.price).toLocaleString("en-IN")}`
+    : "";
+
   const description = String(
-    product.description ||
-      `Shop ${name} at MuskCrave. Explore premium home textiles for your bedroom.`
-  ).slice(0, 160);
+    product.description
+      ? `${product.description}${details ? ` ${details}.` : ""}`
+      : `Buy ${name}${details ? ` (${details})` : ""} online${price} at MuskCrave. Premium ${category?.toLowerCase() || "home textiles"} with fast delivery across India.`
+  )
+    .replace(/\s+/g, " ")
+    .slice(0, 160);
+
+  const title = category && !name.toLowerCase().includes(category.toLowerCase().replace(/s$/, ""))
+    ? `${name} - ${category.replace(/s$/, "")}`
+    : name;
 
   return {
-    title: `${name} | MuskCrave`,
+    title,
     description,
     alternates: {
       canonical: `/product/${id}`,
     },
     openGraph: {
-      title: `${name} | MuskCrave`,
+      title: `${title} | MuskCrave`,
       description,
-      url: `https://muskcrave.com/product/${id}`,
+      url: `${SITE_URL}/product/${id}`,
       siteName: "MuskCrave",
       type: "website",
-      images: product.image ? [{ url: product.image }] : [],
+      images: product.image ? [{ url: product.image, alt: name }] : [],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | MuskCrave`,
+      description,
+      images: product.image ? [product.image] : [],
     },
   };
 }
@@ -95,13 +125,22 @@ export default async function ProductPage({ params }: Props) {
         description: product.description || "",
         image: images,
         sku: String(product.id),
+        url: `${SITE_URL}/product/${id}`,
+        ...(CATEGORY_INFO[product.category] && {
+          category: CATEGORY_INFO[product.category].name,
+        }),
+        ...(product.fabric && { material: product.fabric }),
+        ...(product.color && { color: product.color }),
+        ...(product.size && { size: product.size }),
         brand: {
           "@type": "Brand",
           name: "MuskCrave",
         },
-        offers: {
+        ...(Number(product.price) > 0 && { offers: {
           "@type": "Offer",
-          url: `https://muskcrave.com/product/${id}`,
+          url: `${SITE_URL}/product/${id}`,
+          seller: { "@type": "Organization", name: "MuskCrave", url: SITE_URL },
+          hasMerchantReturnPolicy: returnPolicyJsonLd,
           priceCurrency: "INR",
           price: String(product.price),
           availability:
@@ -109,20 +148,22 @@ export default async function ProductPage({ params }: Props) {
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",
           itemCondition: "https://schema.org/NewCondition",
-        },
+        } }),
       }
+    : null;
+
+  const categoryInfo = product ? CATEGORY_INFO[product.category] : undefined;
+  const breadcrumbs = product
+    ? breadcrumbJsonLd([
+        { name: "Home", path: "/" },
+        ...(categoryInfo ? [categoryInfo] : []),
+        { name: String(product.name), path: `/product/${id}` },
+      ])
     : null;
 
   return (
     <>
-      {jsonLd && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
-      )}
+      {jsonLd && breadcrumbs && <JsonLd data={[jsonLd, breadcrumbs]} />}
 
       <ProductDetails />
     </>

@@ -2,6 +2,9 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 
+// Regenerate hourly so newly added products get listed without a redeploy.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://muskcrave.com";
 
@@ -18,11 +21,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/pillow-covers",
     "/duvet-cover",
     "/bulk-order",
+    "/shipping-policy",
+    "/return-refund-policy",
+    "/privacy-policy",
+    "/terms-and-conditions",
   ].map((page) => ({
     url: `${baseUrl}${page}`,
     lastModified: new Date(),
     changeFrequency: "weekly",
-    priority: page === "" ? 1 : 0.8,
+    priority: page === "" ? 1 : page.includes("policy") || page.includes("terms") ? 0.3 : 0.8,
   }));
 
   const { data: products, error } = await supabase

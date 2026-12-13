@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Header from "./Header";
+import ProductCardSkeleton from "../../components/ui/ProductCardSkeleton";
 import ProductCard from "./productcard";
 import { Product } from "../data/products";
 import { supabase } from "../lib/supabase";
@@ -568,11 +569,11 @@ export default function CategoryPage({
             MUSKCRAVE COLLECTION
           </p>
 
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#292820] sm:text-4xl">
+          <h1 className="mt-3 font-serif text-4xl font-medium tracking-[0.04em] text-[#292820] sm:text-5xl">
             {title}
           </h1>
 
-          <p className="ml-8 mt-4 max-w-2xl text-sm font-normal leading-9 text-black sm:ml-10 sm:text-base">
+          <p className="mt-4 max-w-2xl text-sm font-normal leading-7 text-black sm:ml-10 sm:text-base sm:leading-9">
             {description}
           </p>
         </div>
@@ -580,7 +581,7 @@ export default function CategoryPage({
 
       <section className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 sm:py-9 lg:px-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="text-[10px] font-semibold tracking-[0.12em]">
               SHOP {title.toUpperCase()}
             </p>
@@ -610,7 +611,7 @@ export default function CategoryPage({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             <label htmlFor="product-search" className="sr-only">
               Search products
             </label>
@@ -621,13 +622,13 @@ export default function CategoryPage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search products"
-              className="w-36 border border-[#e5e0d8] bg-white px-3 py-2.5 text-[10px] outline-none focus:border-[#a18456] sm:w-48"
+              className="w-full min-w-0 border border-[#e5e0d8] bg-white px-3 py-2.5 text-[10px] outline-none focus:border-[#a18456] sm:w-48"
             />
 
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="max-w-[145px] border border-[#e5e0d8] bg-white px-2 py-2.5 text-[10px] outline-none focus:border-[#a18456] sm:max-w-none sm:px-3"
+              className="w-full min-w-0 border border-[#e5e0d8] bg-white px-2 py-2.5 text-[10px] outline-none focus:border-[#a18456] sm:w-auto sm:px-3"
             >
               <option value="newest">Newest First</option>
               <option value="low">Price: Low to High</option>
@@ -662,11 +663,14 @@ export default function CategoryPage({
 
           <div className="min-w-0">
             {loading ? (
-              <div className="flex min-h-[300px] items-center justify-center">
-                <p className="text-xs tracking-[0.15em] text-[#81786d]">
-                  LOADING COLLECTION...
-                </p>
-              </div>
+              <ProductCardSkeleton
+                count={showFilters ? 8 : 10}
+                className={`grid grid-cols-2 gap-3 sm:gap-4 ${
+                  showFilters
+                    ? "sm:grid-cols-3 xl:grid-cols-4"
+                    : "sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                }`}
+              />
             ) : filteredProducts.length === 0 ? (
               <div className="flex min-h-[300px] flex-col items-center justify-center bg-white px-5 text-center">
                 <p className="font-serif text-2xl text-[#292820]">

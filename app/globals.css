@@ -1,13 +1,19 @@
-
 @import "tailwindcss";
 
 :root {
   --background: #f8f5f0;
   --foreground: #292820;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
   font-family: var(--font-geist-sans), Arial, sans-serif;
+  scroll-behavior: smooth;
+  scroll-padding-top: 140px;
 }
 
 body {
@@ -16,23 +22,164 @@ body {
   font-family: var(--font-geist-sans), Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* Display serif for headings: elegant, editorial feel. */
 .font-serif {
-  font-family: var(--font-geist-sans), Arial, sans-serif !important;
+  font-family: var(--font-display), Georgia, "Times New Roman", serif !important;
+  letter-spacing: -0.01em;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
+/* Element resets live in the base layer so Tailwind utilities
+   (text-xs, text-[10px] ...) can override them. Unlayered rules always
+   beat utilities, which made every button/input ignore its text size. */
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  img {
+    max-width: 100%;
+  }
 }
 
-button {
-  cursor: pointer;
+/* Phones: keep form fields at 16px so iOS Safari doesn't zoom on focus. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
-img {
-  max-width: 100%;
+::selection {
+  background: #c4a989;
+  color: #fffdf9;
+}
+
+/* Keyboard focus ring that matches the brand, invisible for mouse users.
+   In the base layer so Tailwind utilities (e.g. focus-visible:outline-none) win. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #a17a43;
+    outline-offset: 3px;
+  }
+}
+
+/* Hide scrollbars on horizontal scrollers (category nav etc.) */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle page fade on every route change (see app/template.tsx).
+   Opacity only, so fixed overlays inside pages keep working. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-enter {
+  animation: page-enter 0.25s ease-out both;
+}
+
+/* Skeleton shimmer for loading placeholders */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #ece6dc;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 253, 249, 0.65),
+    transparent
+  );
+  animation: shimmer 1.6s infinite;
+}
+
+/* Gentle settle-in zoom on the hero (runs once, GPU-composited). */
+@keyframes slow-zoom {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.hero-zoom {
+  animation: slow-zoom 1.8s var(--ease-out-soft) both;
+  will-change: transform;
+}
+
+/* Scroll cue line under the hero */
+@keyframes scroll-cue {
+  from {
+    transform: translateY(-16px);
+  }
+  to {
+    transform: translateY(40px);
+  }
+}
+
+.scroll-cue {
+  animation: scroll-cue 1.8s ease-in-out infinite;
+}
+
+/* Infinite marquee band */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: marquee 32s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

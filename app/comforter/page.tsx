@@ -1,6 +1,13 @@
 
 import type { Metadata } from "next";
 import CategoryPage from "../Components/CategoryPage";
+import { CategorySeo } from "../lib/seo";
+
+// Refresh the structured product list hourly.
+export const revalidate = 3600;
+
+const SEO_DESCRIPTION =
+  "Shop comfortable plain comforters at MuskCrave. Explore soft, cozy and elegant comforters designed to bring everyday comfort and style to your bedroom.";
 
 export const metadata: Metadata = {
   title: "Plain Comforters Online in India",
@@ -18,10 +25,21 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/comforter",
   },
+
+  openGraph: {
+    title: "Plain Comforters | MuskCrave",
+    description: SEO_DESCRIPTION,
+    url: "https://muskcrave.com/comforter",
+    siteName: "MuskCrave",
+    type: "website",
+    locale: "en_IN",
+  },
 };
 
-export default function ComforterPage() {
+export default async function ComforterPage() {
   return (
+    <>
+    <CategorySeo category="comforter" name="Plain Comforters" path="/comforter" description={SEO_DESCRIPTION} />
     <CategoryPage
       category="comforter"
       title="PLAIN COMFORTER"
@@ -35,5 +53,6 @@ export default function ComforterPage() {
         </>
       }
     />
+    </>
   );
 }

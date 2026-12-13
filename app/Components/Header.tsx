@@ -1,10 +1,14 @@
 
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartContext";
 import { supabase } from "../lib/supabase";
+import { AnimatePresence, motion } from "motion/react";
+import { Heart, Search, ShoppingBag, UserRound, X } from "lucide-react";
 
 type SearchProduct = {
   id: number;
@@ -34,10 +38,47 @@ export default function Header() {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<SearchProduct[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [debouncedTerm, setDebouncedTerm] = useState("");
+  const [scrolled, setScrolled] = useState(false);
   const { cartCount } = useCart();
+  const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+
+  // On small screens the category bar scrolls sideways: keep the active one in view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollTo({
+      left: active.offsetLeft - nav.clientWidth / 2 + active.offsetWidth / 2,
+      behavior: "instant",
+    });
+  }, [pathname]);
 
   useEffect(() => {
-    if (!searchOpen || searchTerm.trim().length < 2) {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Wait for the user to pause typing before querying.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedTerm(searchTerm), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeSearch();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen || debouncedTerm.trim().length < 2) {
       setSearchResults([]);
       setSearchLoading(false);
       return;
@@ -52,7 +93,7 @@ export default function Header() {
         .from("products")
         .select("id, name, image, price")
         .eq("is_active", true)
-        .ilike("name", `%${searchTerm.trim()}%`)
+        .ilike("name", `%${debouncedTerm.trim()}%`)
         .limit(6);
 
       if (!cancelled) {
@@ -72,15 +113,28 @@ export default function Header() {
     return () => {
       cancelled = true;
     };
-  }, [searchTerm, searchOpen]);
+  }, [debouncedTerm, searchOpen]);
 
-  const closeSearch = () => {
+  function closeSearch() {
     setSearchOpen(false);
     setSearchTerm("");
-  };
+    setDebouncedTerm("");
+  }
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname?.startsWith(href);
+
+  const iconButton =
+    "relative flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 hover:bg-[#303a32]/[0.07]";
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#f4f5f0] text-[#303a32]">
+    <header
+      className={`sticky top-0 z-50 w-full text-[#303a32] transition-shadow duration-500 ${
+        scrolled
+          ? "shadow-[0_6px_24px_rgba(48,58,50,0.10)]"
+          : "shadow-none"
+      }`}
+    >
       <div className="announcement-bar overflow-hidden bg-[#303a32] py-[9px] text-white">
         <div className="announcement-track">
           {[1, 2].map((group) => (
@@ -96,97 +150,136 @@ export default function Header() {
         </div>
       </div>
 
-      <div>
-        <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between gap-2 px-4 sm:h-[94px] sm:px-8 md:px-10">
+      <div className="bg-[#f4f5f0]">
+        <div className="mx-auto flex h-[62px] max-w-[1500px] items-center justify-between gap-2 px-4 sm:h-[94px] sm:px-8 md:px-10">
           <Link
             href="/"
             aria-label="MuskCrave Home"
-            className="flex h-[70px] w-[100px] shrink-0 items-center justify-center sm:h-[84px] sm:w-[120px] md:w-[135px]"
+            className="flex h-[56px] w-[84px] shrink-0 items-center justify-center transition-transform duration-500 hover:scale-[1.03] sm:h-[84px] sm:w-[120px] md:w-[135px]"
           >
-            <img
+            <Image
               src="/muskcrave-logo.png"
               alt="MuskCrave"
-              className="block max-h-full max-w-full object-contain"
+              width={659}
+              height={520}
+              preload
+              sizes="140px"
+              className="block h-auto max-h-full w-auto max-w-full object-contain"
             />
           </Link>
 
-          <div className="flex shrink-0 items-center gap-3 sm:gap-5 md:gap-6">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:gap-3">
             <button
               type="button"
               aria-label="Search"
-              onClick={() => setSearchOpen(!searchOpen)}
-              className="flex items-center justify-center transition duration-300 hover:opacity-60"
+              onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+              aria-expanded={searchOpen}
+              className={iconButton}
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-4-4" />
-              </svg>
+              <Search size={19} strokeWidth={1.5} />
             </button>
 
             <Link
               href="/cart"
               aria-label="Cart"
-              className="relative flex items-center justify-center transition duration-300 hover:opacity-60"
+              className={iconButton}
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 8h14l1 13H4L5 8Z" />
-                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-              </svg>
+              <ShoppingBag size={19} strokeWidth={1.5} />
 
-              {cartCount > 0 && (
-                <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#303a32] px-1 text-[9px] text-white">
-                  {cartCount}
-                </span>
-              )}
+              <AnimatePresence>
+                {cartCount > 0 && (
+                  <motion.span
+                    key={cartCount}
+                    initial={{ scale: 0.4, opacity: 0 }}
+                    animate={{ scale: [1.35, 1], opacity: 1 }}
+                    exit={{ scale: 0.4, opacity: 0, transition: { duration: 0.08 } }}
+                    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#303a32] px-1 text-[9px] font-medium text-white"
+                  >
+                    {cartCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </Link>
 
             <Link
               href="/account"
               aria-label="Profile"
-              className="flex items-center justify-center transition duration-300 hover:opacity-60"
+              className={iconButton}
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
-              </svg>
+              <UserRound size={19} strokeWidth={1.5} />
             </Link>
 
             <Link
               href="/wishlist"
               aria-label="Wishlist"
-              className="flex items-center justify-center transition duration-300 hover:opacity-60"
+              className={iconButton}
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
-              </svg>
+              <Heart size={19} strokeWidth={1.5} />
             </Link>
           </div>
         </div>
       </div>
 
-      <div className="border-b border-black bg-[#f4f5f0]">
-        <nav className="mx-auto flex max-w-[1500px] items-center justify-start gap-5 overflow-x-auto px-4 py-3 scrollbar-hide sm:justify-center sm:gap-8 sm:px-8 sm:py-[15px] md:gap-10">
-          {categories.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className="group relative shrink-0 whitespace-nowrap py-1 text-[11px] font-medium tracking-[0.08em] text-[#303a32] transition-colors duration-300 hover:text-[#84917e] sm:text-[13px] sm:tracking-[0.12em] md:text-[14px]"
-            >
-              {item.label}
-              <span className="absolute bottom-0 left-0 h-[1px] w-0 bg-[#303a32] transition-all duration-300 group-hover:w-full" />
-            </Link>
-          ))}
+      <div className="border-b border-[#303a32]/15 bg-[#f4f5f0]">
+        <div className="relative">
+        <nav ref={navRef} className="relative mx-auto flex max-w-[1500px] items-center justify-start gap-5 overflow-x-auto px-4 py-2.5 scrollbar-hide [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto sm:gap-8 sm:px-8 sm:py-[15px] md:gap-10">
+          {categories.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`group relative shrink-0 whitespace-nowrap py-1 text-[11px] font-medium tracking-[0.08em] transition-colors duration-300 sm:text-[13px] sm:tracking-[0.12em] md:text-[14px] ${
+                  active ? "text-[#303a32]" : "text-[#303a32]/75 hover:text-[#303a32]"
+                }`}
+              >
+                {item.label}
+                {active ? (
+                  <motion.span
+                    layoutId="nav-underline"
+                    className="absolute -bottom-px left-0 h-[1.5px] w-full bg-[#303a32]"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  />
+                ) : (
+                  <span className="absolute -bottom-px left-1/2 h-[1px] w-0 -translate-x-1/2 bg-[#303a32]/60 transition-all duration-300 group-hover:w-full" />
+                )}
+              </Link>
+            );
+          })}
         </nav>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#f4f5f0] to-transparent lg:hidden" />
+        </div>
       </div>
 
-      {searchOpen && (
-        <div className="absolute left-0 right-0 top-full z-[60] max-h-[75vh] overflow-y-auto border-b border-[#d9ddd4] bg-[#f4f5f0] px-4 py-5 shadow-lg sm:px-8 sm:py-6">
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.button
+            key="search-backdrop"
+            type="button"
+            aria-label="Close search"
+            tabIndex={-1}
+            onClick={closeSearch}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="absolute left-0 right-0 top-full z-[55] h-screen cursor-default bg-[#1f231f]/40"
+          />
+        )}
+        {searchOpen && (
+        <motion.div
+          key="search-panel"
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute left-0 right-0 top-full z-[60] max-h-[75vh] overflow-y-auto border-b border-[#d9ddd4] bg-[#f4f5f0] px-4 py-5 shadow-[0_20px_40px_rgba(31,35,31,0.12)] sm:px-8 sm:py-7"
+        >
           <div className="mx-auto max-w-3xl">
-            <div className="flex items-center gap-3 border-b border-[#b7beb2] pb-3">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-4-4" />
-              </svg>
+            <div className="flex items-center gap-3 border-b border-[#b7beb2] pb-3 transition-colors focus-within:border-[#303a32]">
+              <Search size={20} strokeWidth={1.5} />
 
               <input
                 autoFocus
@@ -194,16 +287,16 @@ export default function Header() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search bedsheets, comforters..."
-                className="w-full bg-transparent text-sm outline-none placeholder:text-[#92998e] sm:text-base"
+                className="w-full bg-transparent text-sm outline-none placeholder:text-[#92998e] focus-visible:outline-none sm:text-base"
               />
 
               <button
                 type="button"
                 onClick={closeSearch}
                 aria-label="Close search"
-                className="text-2xl text-[#60685e] transition hover:text-black"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#60685e] transition hover:rotate-90 hover:bg-[#303a32]/[0.07] hover:text-black"
               >
-                ×
+                <X size={20} strokeWidth={1.5} />
               </button>
             </div>
 
@@ -212,29 +305,42 @@ export default function Header() {
                 <p className="text-sm text-[#7b8378]">
                   Type at least 2 letters to search products.
                 </p>
-              ) : searchLoading ? (
-                <p className="text-sm text-[#7b8378]">
-                  Searching products...
-                </p>
+              ) : searchLoading || debouncedTerm !== searchTerm ? (
+                <div className="space-y-3" aria-busy="true">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="flex items-center gap-4 pb-3">
+                      <div className="skeleton h-16 w-14 shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="skeleton h-3 w-2/3 rounded-full" />
+                        <div className="skeleton h-3 w-1/4 rounded-full" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               ) : searchResults.length === 0 ? (
                 <p className="text-sm text-[#7b8378]">
                   No matching products found.
                 </p>
               ) : (
-                <div className="space-y-3">
-                  {searchResults.map((product) => (
-                    <Link
+                <div className="space-y-1">
+                  {searchResults.map((product, index) => (
+                    <motion.div
                       key={product.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                    <Link
                       href={`/product/${product.id}`}
                       onClick={closeSearch}
-                      className="flex items-center gap-4 border-b border-[#dfe3db] pb-3 transition hover:opacity-70"
+                      className="group flex items-center gap-4 rounded-lg border-b border-[#dfe3db] p-2 transition-colors hover:bg-white"
                     >
-                      <div className="h-16 w-14 shrink-0 overflow-hidden bg-[#e7e9e2]">
+                      <div className="h-16 w-14 shrink-0 overflow-hidden rounded bg-[#e7e9e2]">
                         {product.image && (
                           <img
                             src={product.image}
                             alt={product.name}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                           />
                         )}
                       </div>
@@ -246,13 +352,15 @@ export default function Header() {
                         </p>
                       </div>
                     </Link>
+                    </motion.div>
                   ))}
                 </div>
               )}
             </div>
           </div>
-        </div>
-      )}
+        </motion.div>
+        )}
+      </AnimatePresence>
 
       <style jsx>{`
         .announcement-track {

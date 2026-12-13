@@ -8,6 +8,8 @@ import Header from "../../Components/Header";
 import { Product, SetOption } from "../../data/products";
 import { useCart } from "../../Components/CartContext";
 import { supabase } from "../../lib/supabase";
+import Image from "next/image";
+import { canOptimize } from "../../lib/image";
 
 export default function ProductPage() {
   const params = useParams();
@@ -108,10 +110,26 @@ export default function ProductPage() {
     return (
       <main className="min-h-screen bg-[#faf9f6] text-[#292820]">
         <Header />
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <p className="text-xs tracking-[0.2em] text-[#81786d]">
-            LOADING COLLECTION...
-          </p>
+        <div
+          className="mx-auto grid max-w-[1400px] gap-8 px-4 py-8 sm:px-8 md:grid-cols-2 md:gap-12 md:py-12"
+          aria-busy="true"
+          aria-label="Loading product"
+        >
+          <div className="skeleton aspect-square rounded-xl" />
+          <div className="space-y-4 pt-2">
+            <div className="skeleton h-3 w-1/4 rounded-full" />
+            <div className="skeleton h-8 w-3/4 rounded-full" />
+            <div className="skeleton h-6 w-1/3 rounded-full" />
+            <div className="space-y-2 pt-4">
+              <div className="skeleton h-3 w-full rounded-full" />
+              <div className="skeleton h-3 w-11/12 rounded-full" />
+              <div className="skeleton h-3 w-4/5 rounded-full" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-6">
+              <div className="skeleton h-12 rounded-sm" />
+              <div className="skeleton h-12 rounded-sm" />
+            </div>
+          </div>
         </div>
       </main>
     );
@@ -215,18 +233,30 @@ export default function ProductPage() {
                     }}
                     aria-label={`Select product image ${index + 1}`}
                     className={`group relative aspect-square overflow-hidden rounded-xl bg-[#eeeae2] text-left ${
+                      galleryImages.length === 1
+                        ? "col-span-2 sm:aspect-[4/3]"
+                        : index === 0
+                          ? "col-span-2 sm:col-span-1"
+                          : ""
+                    } ${
                       selectedImage === image
                         ? "ring-1 ring-[#a17a43] ring-offset-2 ring-offset-[#faf9f6]"
                         : ""
                     }`}
                   >
-                    <img
+                    <Image
                       src={image}
                       alt={`${product.name} view ${index + 1}`}
+                      fill
+                      unoptimized={!canOptimize(image)}
                       loading={index === 0 ? "eager" : "lazy"}
                       fetchPriority={index === 0 ? "high" : "auto"}
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                      sizes={
+                        galleryImages.length === 1 || index === 0
+                          ? "(min-width: 1024px) 45vw, (min-width: 640px) 50vw, 100vw"
+                          : "(min-width: 1024px) 30vw, 50vw"
+                      }
+                      className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                     />
 
                     {index === 0 && hasDiscount && (
@@ -255,7 +285,7 @@ export default function ProductPage() {
             </div>
           </div>
 
-          <div className="lg:sticky lg:top-24">
+          <div className="lg:sticky lg:top-52">
             <p className="text-[10px] font-medium tracking-[0.28em] text-[#a17a43]">
               MUSKCRAVE COLLECTION
             </p>

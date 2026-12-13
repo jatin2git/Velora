@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import ProductCardSkeleton from "../../components/ui/ProductCardSkeleton";
 
 type WishlistProduct = {
   id: number;
@@ -72,9 +73,7 @@ export default function WishlistPage() {
         </div>
 
         {loading ? (
-          <p className="py-20 text-center text-[#77716a]">
-            Loading your wishlist...
-          </p>
+          <ProductCardSkeleton count={4} className="grid grid-cols-2 gap-4 py-8 md:grid-cols-4" />
         ) : products.length === 0 ? (
           <div className="py-24 text-center">
             <div className="mb-5 text-5xl text-[#a69a8b]">♡</div>

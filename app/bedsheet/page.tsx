@@ -1,6 +1,13 @@
 
 import type { Metadata } from "next";
 import CategoryPage from "../Components/CategoryPage";
+import { CategorySeo } from "../lib/seo";
+
+// Refresh the structured product list hourly.
+export const revalidate = 3600;
+
+const SEO_DESCRIPTION =
+  "Shop premium bedsheets online at MuskCrave. Explore elegant designs, soft fabrics and beautiful bedsheets to bring comfort and style to your bedroom.";
 
 export const metadata: Metadata = {
   title: "Premium Bedsheets Online in India",
@@ -18,10 +25,21 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/bedsheet",
   },
+
+  openGraph: {
+    title: "Bedsheets | MuskCrave",
+    description: SEO_DESCRIPTION,
+    url: "https://muskcrave.com/bedsheet",
+    siteName: "MuskCrave",
+    type: "website",
+    locale: "en_IN",
+  },
 };
 
-export default function BedsheetPage() {
+export default async function BedsheetPage() {
   return (
+    <>
+    <CategorySeo category="bedsheet" name="Bedsheets" path="/bedsheet" description={SEO_DESCRIPTION} />
     <CategoryPage
       category="bedsheet"
       title="BEDSHEET"
@@ -35,5 +53,6 @@ export default function BedsheetPage() {
         </>
       }
     />
+    </>
   );
 }
