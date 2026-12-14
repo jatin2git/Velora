@@ -22,6 +22,13 @@ export default function AccountPage() {
 
   const [mode, setMode] = useState<Mode>("login");
   const [loading, setLoading] = useState(true);
+  const [myOrders, setMyOrders] = useState<any[]>([]);
+
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [returnRequests, setReturnRequests] = useState<any[]>([]);
+  const [returnReasons, setReturnReasons] = useState<Record<string, string>>({});
+  const [returnSubmittingId, setReturnSubmittingId] = useState<string | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -49,6 +56,45 @@ export default function AccountPage() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const fetchMyOrders = async () => {
+      if (!user) {
+        setMyOrders([]);
+        setReturnRequests([]);
+        return;
+      }
+
+      setOrdersLoading(true);
+
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      const { data: requests, error: requestsError } = await supabase
+        .from("return_requests")
+        .select("id, order_id, reason, status, created_at")
+        .eq("user_id", user.id);
+
+      if (requestsError) {
+        console.error("Return requests error:", requestsError);
+      } else {
+        setReturnRequests(requests || []);
+      }
+
+      if (error) {
+        console.error("My orders loading error:", error.message);
+      } else {
+        setMyOrders(data || []);
+      }
+
+      setOrdersLoading(false);
+    };
+
+    fetchMyOrders();
+  }, [user]);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -82,6 +128,62 @@ export default function AccountPage() {
   const resetMessages = () => {
     setMessage("");
     setError("");
+  };
+
+  const handleReturnRequest = async (order: any) => {
+    if (!user) return;
+
+    const reason = returnReasons[String(order.id)]?.trim();
+
+    if (!reason) {
+      setError("Please enter a reason for your return.");
+      return;
+    }
+
+    if (!order.delivered_at) {
+      setError("Delivery date is not available for this order.");
+      return;
+    }
+
+    const deliveredAt = new Date(order.delivered_at).getTime();
+    const now = Date.now();
+    const sevenDays = 7 * 24 * 60 * 60 * 1000;
+
+    if (now < deliveredAt || now - deliveredAt > sevenDays) {
+      setError("The 7-day return window has expired.");
+      return;
+    }
+
+    resetMessages();
+    setReturnSubmittingId(String(order.id));
+
+    const { data, error } = await supabase
+      .from("return_requests")
+      .insert({
+        order_id: order.id,
+        user_id: user.id,
+        reason,
+        status: "Pending",
+      })
+      .select("id, order_id, reason, status, created_at")
+      .single();
+
+    if (error) {
+      setError(
+        error.code === "23505"
+          ? "A return request already exists for this order."
+          : "Return request could not be submitted. Please try again."
+      );
+    } else {
+      setReturnRequests((current) => [...current, data]);
+      setReturnReasons((current) => ({
+        ...current,
+        [String(order.id)]: "",
+      }));
+      setMessage("Your return request has been submitted successfully.");
+    }
+
+    setReturnSubmittingId(null);
   };
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -349,10 +451,109 @@ export default function AccountPage() {
                   My Orders
                 </h3>
 
-                <p className="mt-3 text-sm leading-6 text-[#817568]">
-                  Your order history will be available here once secure
-                  account-to-order linking is set up.
-                </p>
+                {ordersLoading ? (
+                  <p className="mt-3 text-sm text-[#817568]">
+                    Loading your orders...
+                  </p>
+                ) : myOrders.length === 0 ? (
+                  <p className="mt-3 text-sm leading-6 text-[#817568]">
+                    You have not placed any orders yet.
+                  </p>
+                ) : (
+                  <div className="mt-5 space-y-4">
+                    {myOrders.map((order) => {
+                      const existingRequest = returnRequests.find(
+                        (request) =>
+                          Number(request.order_id) === Number(order.id)
+                      );
+
+                      const deliveredAt = order.delivered_at
+                        ? new Date(order.delivered_at).getTime()
+                        : null;
+
+                      const now = Date.now();
+
+                      const returnEligible =
+                        order.status === "Delivered" &&
+                        deliveredAt !== null &&
+                        now >= deliveredAt &&
+                        now - deliveredAt <= 7 * 24 * 60 * 60 * 1000;
+
+                      const returnExpired =
+                        order.status === "Delivered" &&
+                        deliveredAt !== null &&
+                        now - deliveredAt > 7 * 24 * 60 * 60 * 1000;
+
+                      return (
+                        <div
+                          key={order.id}
+                          className="border-t border-[#DED2C1] pt-4"
+                        >
+                          <p className="text-sm font-medium">
+                            {order.order_reference || `Order #${order.id}`}
+                          </p>
+
+                          <p className="mt-1 text-xs text-[#817568]">
+                            {new Date(order.created_at).toLocaleDateString("en-IN")}
+                          </p>
+
+                          <div className="mt-2 flex items-center justify-between text-sm">
+                            <span>{order.status}</span>
+                            <span>
+                              ₹{Number(order.total).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+
+                          {existingRequest ? (
+                            <div className="mt-3 border border-[#DED2C1] bg-[#F5F0E7] p-3">
+                              <p className="text-xs font-medium">
+                                Return Request: {existingRequest.status}
+                              </p>
+                              <p className="mt-1 text-xs text-[#817568]">
+                                Reason: {existingRequest.reason}
+                              </p>
+                            </div>
+                          ) : returnEligible ? (
+                            <div className="mt-3 space-y-2">
+                              <label className="block text-xs text-[#817568]">
+                                Return reason
+                              </label>
+
+                              <textarea
+                                value={returnReasons[String(order.id)] || ""}
+                                onChange={(e) =>
+                                  setReturnReasons((current) => ({
+                                    ...current,
+                                    [String(order.id)]: e.target.value,
+                                  }))
+                                }
+                                rows={3}
+                                maxLength={500}
+                                placeholder="Please tell us why you want to return this order..."
+                                className="w-full resize-none border border-[#DED2C1] bg-[#FFFCF7] px-3 py-2 text-sm outline-none focus:border-[#8C6D4B]"
+                              />
+
+                              <button
+                                type="button"
+                                onClick={() => handleReturnRequest(order)}
+                                disabled={returnSubmittingId === String(order.id)}
+                                className="w-full bg-[#42382E] px-4 py-3 text-xs tracking-[0.15em] text-white transition hover:bg-[#66513B] disabled:opacity-50"
+                              >
+                                {returnSubmittingId === String(order.id)
+                                  ? "SUBMITTING..."
+                                  : "REQUEST RETURN"}
+                              </button>
+                            </div>
+                          ) : returnExpired ? (
+                            <p className="mt-3 text-xs text-[#817568]">
+                              The 7-day return window has expired.
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 

@@ -45,7 +45,17 @@ type Order = {
   total: number;
   status: string;
   created_at: string;
+  delivered_at?: string | null;
   items: OrderItem[] | null;
+};
+
+type ReturnRequest = {
+  id: number;
+  order_id: number;
+  user_id: string;
+  reason: string;
+  status: string;
+  created_at: string;
 };
 
 type PackingEntry = {
@@ -82,11 +92,13 @@ export default function AdminOrdersPage() {
   const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [returnRequests, setReturnRequests] = useState<ReturnRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [accessDenied, setAccessDenied] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [updatingReturnId, setUpdatingReturnId] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -126,6 +138,7 @@ export default function AdminOrdersPage() {
 
       if (!admin || !["owner", "staff"].includes(admin.role)) {
         setOrders([]);
+        setReturnRequests([]);
         setAccessDenied(true);
         return;
       }
@@ -137,11 +150,19 @@ export default function AdminOrdersPage() {
 
       if (ordersError) throw ordersError;
 
+      const { data: requests, error: requestsError } = await supabase
+        .from("return_requests")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (requestsError) throw requestsError;
+
       setOrders((data ?? []) as Order[]);
+      setReturnRequests((requests ?? []) as ReturnRequest[]);
     } catch (err) {
       console.error("Admin orders error:", err);
       setError(
-        "Orders load nahi ho paaye. Database connection aur RLS permissions check karein."
+        "Orders ya return requests load nahi ho paaye. Database connection aur RLS permissions check karein."
       );
     } finally {
       setLoading(false);
@@ -176,9 +197,17 @@ export default function AdminOrdersPage() {
         return;
       }
 
+      const deliveredAt =
+        newStatus === "Delivered"
+          ? new Date().toISOString()
+          : null;
+
       const { data, error: updateError } = await supabase
         .from("orders")
-        .update({ status: newStatus })
+        .update({
+          status: newStatus,
+          delivered_at: deliveredAt,
+        })
         .eq("id", order.id)
         .select("id")
         .maybeSingle();
@@ -194,7 +223,11 @@ export default function AdminOrdersPage() {
       setOrders((currentOrders) =>
         currentOrders.map((currentOrder) =>
           currentOrder.id === order.id
-            ? { ...currentOrder, status: newStatus }
+            ? {
+                ...currentOrder,
+                status: newStatus,
+                delivered_at: deliveredAt,
+              }
             : currentOrder
         )
       );
@@ -209,6 +242,63 @@ export default function AdminOrdersPage() {
       );
     } finally {
       setUpdatingOrderId(null);
+    }
+  };
+
+  const handleReturnDecision = async (
+    request: ReturnRequest,
+    newStatus: "Approved" | "Rejected"
+  ) => {
+    if (request.status !== "Pending") return;
+
+    setUpdatingReturnId(request.id);
+    setStatusMessage("");
+
+    try {
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      if (!session) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      const { data, error: updateError } = await supabase
+        .from("return_requests")
+        .update({ status: newStatus })
+        .eq("id", request.id)
+        .eq("status", "Pending")
+        .select("id, status")
+        .maybeSingle();
+
+      if (updateError) throw updateError;
+
+      if (!data) {
+        throw new Error("Return request update nahi hui.");
+      }
+
+      setReturnRequests((current) =>
+        current.map((item) =>
+          item.id === request.id
+            ? { ...item, status: newStatus }
+            : item
+        )
+      );
+
+      setStatusMessage(
+        `Return request for order ${request.order_id} ${newStatus.toLowerCase()} ho gayi.`
+      );
+    } catch (err) {
+      console.error("Return request update error:", err);
+      setStatusMessage(
+        "Return request update nahi hui. Supabase admin UPDATE permission check karein."
+      );
+    } finally {
+      setUpdatingReturnId(null);
     }
   };
 
@@ -240,65 +330,69 @@ export default function AdminOrdersPage() {
     return matchesStatus && matchesSearch;
   });
 
+  const pendingReturnRequests = returnRequests.filter(
+    (request) => request.status === "Pending"
+  );
+
   const packingGroups = useMemo(() => {
-  const groups = new Map<string, PackingGroup>();
+    const groups = new Map<string, PackingGroup>();
 
-  const dateOrders = orders
-    .filter(
-      (order) =>
-        order.created_at &&
-        getLocalDateFromTimestamp(order.created_at) === packingDate
-    )
-    .sort(
-      (a, b) =>
-        new Date(a.created_at).getTime() -
-        new Date(b.created_at).getTime()
-    );
-
-  dateOrders.forEach((order, orderIndex) => {
-    const items = Array.isArray(order.items) ? order.items : [];
-
-    items.forEach((item) => {
-      const productName =
-        item.product?.name || item.name || item.title || "Product";
-
-      const productId = item.product?.id ?? item.id ?? productName;
-
-      const selectedSet = item.selectedSet;
-      const setId = selectedSet?.id || selectedSet?.name || "default";
-
-      const key = `${productId}-${setId}`;
-
-      const quantity = Math.max(
-        1,
-        Number(item.quantity ?? item.qty ?? 1)
+    const dateOrders = orders
+      .filter(
+        (order) =>
+          order.created_at &&
+          getLocalDateFromTimestamp(order.created_at) === packingDate
+      )
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() -
+          new Date(b.created_at).getTime()
       );
 
-      const image =
-        item.product?.image ||
-        item.product?.images?.[0] ||
-        "";
+    dateOrders.forEach((order, orderIndex) => {
+      const items = Array.isArray(order.items) ? order.items : [];
 
-      if (!groups.has(key)) {
-        groups.set(key, {
-          key,
-          productName,
-          image,
-          entries: [],
+      items.forEach((item) => {
+        const productName =
+          item.product?.name || item.name || item.title || "Product";
+
+        const productId = item.product?.id ?? item.id ?? productName;
+
+        const selectedSet = item.selectedSet;
+        const setId = selectedSet?.id || selectedSet?.name || "default";
+
+        const key = `${productId}-${setId}`;
+
+        const quantity = Math.max(
+          1,
+          Number(item.quantity ?? item.qty ?? 1)
+        );
+
+        const image =
+          item.product?.image ||
+          item.product?.images?.[0] ||
+          "";
+
+        if (!groups.has(key)) {
+          groups.set(key, {
+            key,
+            productName,
+            image,
+            entries: [],
+          });
+        }
+
+        groups.get(key)!.entries.push({
+          orderNumber: orderIndex + 1,
+          orderId: order.order_reference || String(order.id),
+          setName: selectedSet?.name || "Standard",
+          quantity,
         });
-      }
-
-      groups.get(key)!.entries.push({
-        orderNumber: orderIndex + 1,
-        orderId: order.order_reference || String(order.id),
-        setName: selectedSet?.name || "Standard",
-        quantity,
       });
     });
-  });
 
-  return Array.from(groups.values());
-}, [orders, packingDate]);
+    return Array.from(groups.values());
+  }, [orders, packingDate]);
 
   const formattedPackingDate = new Date(
     `${packingDate}T12:00:00`
@@ -320,91 +414,91 @@ export default function AdminOrdersPage() {
   return (
     <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
       <style jsx global>{`
-  @media print {
-    @page {
-      size: A4;
-      margin: 12mm;
-    }
+        @media print {
+          @page {
+            size: A4;
+            margin: 12mm;
+          }
 
-    body * {
-      visibility: hidden !important;
-    }
+          body * {
+            visibility: hidden !important;
+          }
 
-    #packing-print,
-    #packing-print * {
-      visibility: visible !important;
-    }
+          #packing-print,
+          #packing-print * {
+            visibility: visible !important;
+          }
 
-    #packing-print {
-      display: block !important;
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 100%;
-      background: white !important;
-      color: #211e1a !important;
-      font-family: Arial, sans-serif;
-    }
+          #packing-print {
+            display: block !important;
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            background: white !important;
+            color: #211e1a !important;
+            font-family: Arial, sans-serif;
+          }
 
-    .packing-header {
-      border-bottom: 2px solid #211e1a;
-      padding-bottom: 14px;
-      margin-bottom: 22px;
-    }
+          .packing-header {
+            border-bottom: 2px solid #211e1a;
+            padding-bottom: 14px;
+            margin-bottom: 22px;
+          }
 
-    .packing-group {
-      break-inside: avoid;
-      page-break-inside: avoid;
-      border: 1px solid #d8d2c9;
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 15px;
-    }
+          .packing-group {
+            break-inside: avoid;
+            page-break-inside: avoid;
+            border: 1px solid #d8d2c9;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 15px;
+          }
 
-    .packing-image {
-      width: 100px;
-      height: 100px;
-      object-fit: contain;
-      border: 1px solid #e5e0d8;
-      border-radius: 6px;
-      background: white;
-    }
+          .packing-image {
+            width: 100px;
+            height: 100px;
+            object-fit: contain;
+            border: 1px solid #e5e0d8;
+            border-radius: 6px;
+            background: white;
+          }
 
-    .packing-entry {
-      display: grid;
-      grid-template-columns: 42px minmax(0, 1fr) 65px;
-      align-items: center;
-      gap: 8px;
-      border-top: 1px solid #e8e3dc;
-      padding: 9px 0;
-      font-size: 11px;
-    }
+          .packing-entry {
+            display: grid;
+            grid-template-columns: 42px minmax(0, 1fr) 65px;
+            align-items: center;
+            gap: 8px;
+            border-top: 1px solid #e8e3dc;
+            padding: 9px 0;
+            font-size: 11px;
+          }
 
-    .packing-number {
-      font-size: 13px;
-      font-weight: bold;
-    }
+          .packing-number {
+            font-size: 13px;
+            font-weight: bold;
+          }
 
-    .packing-set {
-      display: block;
-      margin-top: 3px;
-      color: #62584d;
-      font-size: 10px;
-    }
+          .packing-set {
+            display: block;
+            margin-top: 3px;
+            color: #62584d;
+            font-size: 10px;
+          }
 
-    .packing-quantity {
-      text-align: right;
-      font-weight: bold;
-      white-space: nowrap;
-    }
-  }
+          .packing-quantity {
+            text-align: right;
+            font-weight: bold;
+            white-space: nowrap;
+          }
+        }
 
-  @media screen {
-    #packing-print {
-      display: none;
-    }
-  }
-`}</style>
+        @media screen {
+          #packing-print {
+            display: none;
+          }
+        }
+      `}</style>
 
       <header className="border-b border-[#ddd8d0] px-5 py-6 md:px-12">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
@@ -467,6 +561,139 @@ export default function AdminOrdersPage() {
                     {filteredOrders.length}
                   </p>
                 </div>
+              </div>
+
+              <div className="mb-10">
+                <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-3xl">
+                      Return Requests
+                    </h2>
+                    <p className="mt-1 text-sm text-[#716b64]">
+                      Review and manage customer return requests.
+                    </p>
+                  </div>
+
+                  <p className="text-xs tracking-[0.15em] text-[#8a8178]">
+                    PENDING: {pendingReturnRequests.length}
+                  </p>
+                </div>
+
+                {returnRequests.length === 0 ? (
+                  <div className="border border-[#ddd8d0] bg-white p-8 text-center">
+                    <p className="font-serif text-xl">
+                      No Return Requests
+                    </p>
+                    <p className="mt-2 text-sm text-[#716b64]">
+                      Customer return requests will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {returnRequests.map((request) => {
+                      const relatedOrder = orders.find(
+                        (order) =>
+                          Number(order.id) === Number(request.order_id)
+                      );
+
+                      const isUpdating =
+                        updatingReturnId === request.id;
+
+                      return (
+                        <article
+                          key={request.id}
+                          className="border border-[#ddd8d0] bg-white p-6"
+                        >
+                          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                            <div>
+                              <p className="text-[9px] tracking-[0.25em] text-[#8a8178]">
+                                ORDER ID
+                              </p>
+                              <p className="mt-2 font-serif text-xl">
+                                {relatedOrder?.order_reference ||
+                                  request.order_id}
+                              </p>
+                              <p className="mt-1 text-xs text-[#716b64]">
+                                Database ID: {request.order_id}
+                              </p>
+                            </div>
+
+                            <div className="sm:text-right">
+                              <p className="text-[9px] tracking-[0.25em] text-[#8a8178]">
+                                RETURN STATUS
+                              </p>
+                              <span
+                                className={`mt-2 inline-block border px-4 py-2 text-xs tracking-[0.1em] ${
+                                  request.status === "Approved"
+                                    ? "border-green-200 bg-green-50 text-green-800"
+                                    : request.status === "Rejected"
+                                      ? "border-red-200 bg-red-50 text-red-800"
+                                      : "border-[#ddd8d0] bg-[#f8f6f2] text-[#716b64]"
+                                }`}
+                              >
+                                {request.status}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-5 border-t border-[#eee9e2] pt-5">
+                            <p className="text-[9px] tracking-[0.2em] text-[#8a8178]">
+                              CUSTOMER
+                            </p>
+                            <p className="mt-2 text-sm">
+                              {relatedOrder?.customer_name || "Customer"}
+                            </p>
+                            {relatedOrder?.mobile && (
+                              <p className="mt-1 text-sm text-[#716b64]">
+                                {relatedOrder.mobile}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="mt-5">
+                            <p className="text-[9px] tracking-[0.2em] text-[#8a8178]">
+                              RETURN REASON
+                            </p>
+                            <p className="mt-2 whitespace-pre-wrap text-sm leading-7">
+                              {request.reason}
+                            </p>
+                          </div>
+
+                          <p className="mt-4 text-[10px] text-[#8a8178]">
+                            REQUEST DATE:{" "}
+                            {new Date(request.created_at).toLocaleString("en-IN")}
+                          </p>
+
+                          {request.status === "Pending" && (
+                            <div className="mt-6 flex flex-wrap gap-3 border-t border-[#eee9e2] pt-5">
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() =>
+                                  void handleReturnDecision(request, "Approved")
+                                }
+                                className="bg-[#24211e] px-6 py-3 text-[10px] tracking-[0.15em] text-white transition hover:bg-[#51483f] disabled:opacity-50"
+                              >
+                                {isUpdating ? "SAVING..." : "APPROVE"}
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() =>
+                                  void handleReturnDecision(request, "Rejected")
+                                }
+                                className="border border-[#24211e] px-6 py-3 text-[10px] tracking-[0.15em] transition hover:bg-[#e9e4dc] disabled:opacity-50"
+                              >
+                                REJECT
+                              </button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="mb-8 border border-[#ddd8d0] bg-white p-5">
@@ -861,81 +1088,81 @@ export default function AdminOrdersPage() {
       </section>
 
       <div id="packing-print" className="packing-sheet">
-  <div className="packing-header">
-    <h1 className="text-2xl font-bold tracking-wide">
-      MUSKCRAVE
-    </h1>
+        <div className="packing-header">
+          <h1 className="text-2xl font-bold tracking-wide">
+            MUSKCRAVE
+          </h1>
 
-    <p className="mt-2 text-sm font-semibold">
-      PACKING LIST — {formattedPackingDate}
-    </p>
+          <p className="mt-2 text-sm font-semibold">
+            PACKING LIST — {formattedPackingDate}
+          </p>
 
-    <p className="mt-2 text-xs text-gray-600">
-      Total Orders:{" "}
-      {new Set(
-        packingGroups.flatMap((group) =>
-          group.entries.map((entry) => entry.orderNumber)
-        )
-      ).size}
-      {"  "} | {"  "}
-      Product Groups: {packingGroups.length}
-    </p>
-  </div>
-
-  {packingGroups.map((group) => (
-    <div
-      key={group.key}
-      className="packing-group"
-    >
-      <div className="flex items-start gap-4">
-        {group.image ? (
-          <img
-            src={group.image}
-            alt={group.productName}
-            className="packing-image h-24 w-24 shrink-0 object-contain"
-          />
-        ) : (
-          <div className="packing-image flex h-24 w-24 shrink-0 items-center justify-center text-xs">
-            No Image
-          </div>
-        )}
-
-        <div className="min-w-0 flex-1">
-          <h2 className="mb-3 text-base font-bold">
-            {group.productName}
-          </h2>
-
-          <div>
-            {group.entries.map((entry, index) => (
-              <div
-                key={`${group.key}-${entry.orderId}-${index}`}
-                className="packing-entry"
-              >
-                <span className="packing-number">
-                  #{entry.orderNumber}
-                </span>
-
-                <div className="min-w-0">
-                  <p className="break-all font-semibold">
-                    {entry.orderId}
-                  </p>
-
-                  <span className="packing-set">
-                    {entry.setName}
-                  </span>
-                </div>
-
-                <span className="packing-quantity">
-                  Qty: {entry.quantity}
-                </span>
-              </div>
-            ))}
-          </div>
+          <p className="mt-2 text-xs text-gray-600">
+            Total Orders:{" "}
+            {new Set(
+              packingGroups.flatMap((group) =>
+                group.entries.map((entry) => entry.orderNumber)
+              )
+            ).size}
+            {"  "} | {"  "}
+            Product Groups: {packingGroups.length}
+          </p>
         </div>
+
+        {packingGroups.map((group) => (
+          <div
+            key={group.key}
+            className="packing-group"
+          >
+            <div className="flex items-start gap-4">
+              {group.image ? (
+                <img
+                  src={group.image}
+                  alt={group.productName}
+                  className="packing-image h-24 w-24 shrink-0 object-contain"
+                />
+              ) : (
+                <div className="packing-image flex h-24 w-24 shrink-0 items-center justify-center text-xs">
+                  No Image
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <h2 className="mb-3 text-base font-bold">
+                  {group.productName}
+                </h2>
+
+                <div>
+                  {group.entries.map((entry, index) => (
+                    <div
+                      key={`${group.key}-${entry.orderId}-${index}`}
+                      className="packing-entry"
+                    >
+                      <span className="packing-number">
+                        #{entry.orderNumber}
+                      </span>
+
+                      <div className="min-w-0">
+                        <p className="break-all font-semibold">
+                          {entry.orderId}
+                        </p>
+
+                        <span className="packing-set">
+                          {entry.setName}
+                        </span>
+                      </div>
+
+                      <span className="packing-quantity">
+                        Qty: {entry.quantity}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
-  ))}
-</div>
     </main>
   );
 }
