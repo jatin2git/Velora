@@ -23,7 +23,8 @@ type Category =
   | "bedsheet"
   | "comforter"
   | "pillow-covers"
-  | "ac-comforter-set";
+  | "ac-comforter-set"
+  | "duvet-cover";
 
 type Product = {
   id: number;
@@ -684,6 +685,7 @@ export default function AdminProductsPage() {
                   <option value="pillow-covers">Pillow Covers</option>
                   <option value="comforter">Plain Comforter</option>
                   <option value="ac-comforter-set">AC Comforter Set</option>
+                  <option value="duvet-cover">Duvet Cover</option>
                 </select>
               </div>
 
@@ -990,6 +992,7 @@ export default function AdminProductsPage() {
               <option value="pillow-covers">Pillow Covers</option>
               <option value="comforter">Plain Comforter</option>
               <option value="ac-comforter-set">AC Comforter Set</option>
+              <option value="duvet-cover">Duvet Cover</option>
             </select>
           </div>
 

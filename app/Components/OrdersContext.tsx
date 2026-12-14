@@ -80,6 +80,15 @@ export function OrdersProvider({
   ): Promise<string> => {
     const orderId = `MuskCrave-${Date.now()}`;
 
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError) {
+      throw new Error("Customer login check nahi ho paaya.");
+    }
+
     const paymentStatus =
       paymentMethod === "COD"
         ? "Pay on Delivery"
@@ -96,6 +105,7 @@ export function OrdersProvider({
 
     const { error } = await supabase.from("orders").insert({
       order_reference: orderId,
+      user_id: session?.user.id ?? null,
       customer_name: `${customer.firstName} ${customer.lastName}`,
       mobile: customer.mobile,
       address: customer.address,
