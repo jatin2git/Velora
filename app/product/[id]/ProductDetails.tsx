@@ -1,25 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  Heart,
-  CheckCircle2,
-  ThermometerSnowflake,
-  ShoppingBag,
-  Zap,
-  Truck,
-  RotateCcw,
-  ShieldCheck,
-  Layers,
-  Feather,
-  Maximize2,
-  Scale,
-  Palette,
-  Sparkles,
-  Check,
-  Snowflake,
-  Camera,
-} from "lucide-react";
+import React, { useState, type FormEvent } from "react";
+import Link from "next/link";
 
 interface SetOption {
   id: string;
@@ -79,18 +61,43 @@ const SET_OPTIONS: SetOption[] = [
   },
 ];
 
-const PRODUCT_IMAGES = [
-  "/MuskCrave-luxury-bedroom-hero.webp",
-  "/MuskCrave-hero-full.webp",
-  "/MuskCrave-luxury-bedroom-hero.webp",
-  "/MuskCrave-hero-full.webp",
-  "/MuskCrave-luxury-bedroom-hero.webp",
+const BEDSHEET_STYLES = [
+  { id: "normal", label: "NORMAL", name: "Normal" },
+  { id: "fitted", label: "FITTED", name: "Fitted" },
+  { id: "single", label: "SINGLE", name: "Single" },
 ];
 
 export default function ProductDetails({ product }: { product?: any }) {
+  const categorySlug = String(product?.category || "").toLowerCase();
+  const productNameLower = String(product?.name || "").toLowerCase();
+
+  const isACComforter =
+    categorySlug === "ac-comforter-set" ||
+    productNameLower.includes("ac comforter");
+
+  const isBedsheet =
+    categorySlug === "bedsheet" || productNameLower.includes("bedsheet");
+
+  // Collect all unique images from product.images and product.image
+  const rawImages: string[] = [];
+  if (Array.isArray(product?.images)) {
+    product.images.forEach((img: string) => {
+      if (img && !rawImages.includes(img)) rawImages.push(img);
+    });
+  }
+  if (product?.image && !rawImages.includes(product.image)) {
+    rawImages.unshift(product.image);
+  }
+  const productImages: string[] =
+    rawImages.length > 0 ? rawImages : ["/MuskCrave-luxury-bedroom-hero.webp"];
+
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedSet, setSelectedSet] = useState<SetOption>(SET_OPTIONS[0]);
   const [addDuvetCover, setAddDuvetCover] = useState(true);
+  const [selectedBedsheetStyle, setSelectedBedsheetStyle] = useState(
+    BEDSHEET_STYLES[0]
+  );
+  const [descOpen, setDescOpen] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [wishlisted, setWishlisted] = useState(false);
   const [pincode, setPincode] = useState("");
@@ -99,29 +106,342 @@ export default function ProductDetails({ product }: { product?: any }) {
   const duvetPrice = 599;
   const duvetMrp = 999;
 
-  const finalPrice = selectedSet.price + (addDuvetCover ? duvetPrice : 0);
-  const finalMrp = selectedSet.mrp + (addDuvetCover ? duvetMrp : 0);
-  const savePercent = Math.round(((finalMrp - finalPrice) / finalMrp) * 100);
+  const basePrice = Number(product?.price || 650);
+  const baseMrp = Number(product?.mrp || Math.round(basePrice * 2));
 
-  const handleCheckPincode = (e: React.FormEvent) => {
+  const finalPrice = isACComforter
+    ? selectedSet.price + (addDuvetCover ? duvetPrice : 0)
+    : basePrice;
+
+  const finalMrp = isACComforter
+    ? selectedSet.mrp + (addDuvetCover ? duvetMrp : 0)
+    : baseMrp;
+
+  const savePercent =
+    finalMrp > finalPrice
+      ? Math.round(((finalMrp - finalPrice) / finalMrp) * 100)
+      : 0;
+
+  const handlePrevImage = () => {
+    setSelectedImage((prev) =>
+      prev === 0 ? productImages.length - 1 : prev - 1
+    );
+  };
+
+  const handleNextImage = () => {
+    setSelectedImage((prev) =>
+      prev === productImages.length - 1 ? 0 : prev + 1
+    );
+  };
+
+  const handleCheckPincode = (e: FormEvent) => {
     e.preventDefault();
     if (pincode.length === 6) {
-      setDeliveryMsg("✓ Express Delivery available in 3–5 business days from Panipat.");
+      setDeliveryMsg(
+        "✓ Express Delivery available in 3–5 business days from Panipat."
+      );
     } else {
       setDeliveryMsg("Please enter a valid 6-digit Indian pincode.");
     }
   };
 
+  // =========================================================================
+  // LAYOUT 1: BEDSHEET & NORMAL CATEGORIES (Multi-Photo + Minimalist Cream UI)
+  // =========================================================================
+  if (!isACComforter) {
+    const descriptionBullets: string[] = product?.description
+      ? String(product.description)
+          .split(/\n|\.(?=\s+[A-Z0-9])/)
+          .map((line: string) => line.trim())
+          .filter(Boolean)
+      : [
+          `${product?.name || "Premium Cotton Double Bedsheet"}.`,
+          `Size : ${product?.size || "90x100 inch"}.`,
+          "Contain one bedsheet and 2 pillow covers (17x27 inch).",
+          "100% fast colors, clear print on the bedsheet.",
+          "Use Machine wash with a gentle cycle in cold water or hand wash the product separately. Do not bleach or use strong detergents. Do not soak in water for a long time. Tumble Dry. Dry in shade.",
+        ];
+
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] text-[#1C1B18]">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-6 lg:py-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
+            {/* LEFT COLUMN: Multi-Photo Gallery (Same as Comforter Gallery) */}
+            <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-3.5">
+              <div className="group relative aspect-square w-full overflow-hidden rounded-2xl bg-[#EFECE6] border border-[#E5E0D6]">
+                <img
+                  src={productImages[selectedImage] || productImages[0]}
+                  alt={`${product?.name || "MuskCrave Bedsheet"} - View ${
+                    selectedImage + 1
+                  }`}
+                  className="w-full h-full object-cover transition-all duration-300"
+                />
+
+                {/* Top-Left Discount Pill */}
+                {savePercent > 0 && (
+                  <div className="absolute top-4 left-4">
+                    <span className="inline-flex items-center bg-[#1C1B18] text-white text-[11px] font-bold tracking-wider px-2.5 py-1 rounded-full shadow-xs">
+                      SAVE {savePercent}%
+                    </span>
+                  </div>
+                )}
+
+                {/* Top-Right Wishlist Button */}
+                <button
+                  type="button"
+                  onClick={() => setWishlisted(!wishlisted)}
+                  aria-label="Add to wishlist"
+                  className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/95 backdrop-blur flex items-center justify-center shadow-sm hover:scale-105 transition"
+                >
+                  <span
+                    className={`text-base leading-none ${
+                      wishlisted ? "text-red-500" : "text-stone-700"
+                    }`}
+                  >
+                    {wishlisted ? "♥" : "♡"}
+                  </span>
+                </button>
+
+                {/* Prev / Next Arrows for Multiple Photos */}
+                {productImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePrevImage}
+                      aria-label="Previous photo"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#1C1B18] flex items-center justify-center shadow-md opacity-90 hover:opacity-100 transition"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextImage}
+                      aria-label="Next photo"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#1C1B18] flex items-center justify-center shadow-md opacity-90 hover:opacity-100 transition"
+                    >
+                      ›
+                    </button>
+                  </>
+                )}
+
+                {/* Bottom-Left Photo Counter (e.g. 1 / 5) */}
+                <span className="absolute bottom-4 left-4 bg-[#1C1B18]/80 text-white text-xs font-medium px-2.5 py-1 rounded-md">
+                  {selectedImage + 1} / {productImages.length}
+                </span>
+              </div>
+
+              {/* Thumbnail Strip Below Main Image */}
+              <div className="grid grid-cols-5 gap-2.5">
+                {productImages.map((img, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSelectedImage(idx)}
+                    className={`relative aspect-square rounded-xl overflow-hidden border-2 transition ${
+                      selectedImage === idx
+                        ? "border-[#1C1B18] ring-2 ring-[#1C1B18]/15 opacity-100"
+                        : "border-transparent opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: Minimalist Title, Price, Style Pills, Black CTA & Description */}
+            <div className="lg:col-span-6 lg:pt-2 space-y-6">
+              {/* Product Heading */}
+              <div className="space-y-3">
+                <h1 className="text-2xl sm:text-[32px] font-normal tracking-[0.03em] text-[#1C1B18] uppercase leading-[1.25]">
+                  {product?.name ||
+                    "SUPER SOFT PULMERIA DESIGN DOUBLE BEDSHEET ( 90*100INCH, KING )"}
+                </h1>
+
+                {/* Price & Warm Discount Pill (No Ratings) */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <span className="text-base sm:text-lg font-medium text-[#D95338]">
+                    Rs.{" "}
+                    {finalPrice.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+
+                  {finalMrp > finalPrice && (
+                    <>
+                      <span className="text-sm sm:text-base text-[#78746C] line-through">
+                        Rs.{" "}
+                        {finalMrp.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                      <span className="bg-[#EAA63B] text-white text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full">
+                        {savePercent}% OFF
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <p className="text-xs sm:text-[13px] text-[#57544D]">
+                  Taxes included.{" "}
+                  <Link
+                    href="/shipping-policy"
+                    className="underline underline-offset-2 hover:text-black"
+                  >
+                    Shipping
+                  </Link>{" "}
+                  calculated at checkout.
+                </p>
+              </div>
+
+              <hr className="border-[#E5E0D6]" />
+
+              {/* Style Pill Selector (NORMAL / FITTED / SINGLE for Bedsheets) */}
+              {isBedsheet && (
+                <>
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-[#1C1B18]">
+                        Style
+                      </p>
+                      <p className="text-xs text-[#6E6A61] mt-0.5">
+                        {selectedBedsheetStyle.name}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {BEDSHEET_STYLES.map((style) => {
+                        const active = selectedBedsheetStyle.id === style.id;
+                        return (
+                          <button
+                            key={style.id}
+                            type="button"
+                            onClick={() => setSelectedBedsheetStyle(style)}
+                            className={`px-5 py-2 rounded-full text-xs font-medium tracking-wider uppercase transition border ${
+                              active
+                                ? "bg-[#0F0F0F] text-white border-[#0F0F0F]"
+                                : "bg-transparent text-[#1C1B18] border-[#1C1B18] hover:bg-black/5"
+                            }`}
+                          >
+                            {style.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <hr className="border-[#E5E0D6]" />
+                </>
+              )}
+
+              {/* Quantity Pill + Solid Black Pill ADD TO CART Button */}
+              <div className="flex items-center gap-3.5 pt-1">
+                <div className="flex items-center justify-between border border-[#1C1B18] rounded-full px-4 py-3 w-32 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    aria-label="Decrease quantity"
+                    className="text-base text-[#1C1B18] hover:opacity-60 px-1"
+                  >
+                    −
+                  </button>
+                  <span className="text-xs font-semibold">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity(quantity + 1)}
+                    aria-label="Increase quantity"
+                    className="text-base text-[#1C1B18] hover:opacity-60 px-1"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="flex-1 bg-[#0A0A0A] hover:bg-[#222222] text-white text-xs font-bold tracking-[0.08em] uppercase py-3.5 px-6 rounded-full transition flex items-center justify-center gap-2"
+                >
+                  <span>
+                    ADD TO CART • RS.{" "}
+                    {(finalPrice * quantity).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                  {finalMrp > finalPrice && (
+                    <span className="text-stone-400 line-through font-normal">
+                      RS.{" "}
+                      {(finalMrp * quantity).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Collapsible Description Accordion */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDescOpen(!descOpen)}
+                  className="w-full flex items-center justify-between py-2 text-left"
+                >
+                  <span className="text-base font-medium text-[#1C1B18]">
+                    Description
+                  </span>
+                  <span className="text-xs text-[#57544D]">
+                    {descOpen ? "⌃" : "⌄"}
+                  </span>
+                </button>
+
+                {descOpen && (
+                  <ul className="mt-3 space-y-2.5 pl-5 list-disc text-sm leading-relaxed text-[#2C2A25]">
+                    {descriptionBullets.map((point, index) => (
+                      <li key={index}>{point}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Subtle Return & Panipat Quality Note */}
+              <div className="pt-2 border-t border-[#E5E0D6] flex flex-wrap items-center gap-6 text-xs text-[#57544D]">
+                <span className="flex items-center gap-1.5">
+                  <span>↻</span> Free 7 Days Returns
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span>✓</span> Quality-checked in Panipat
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // LAYOUT 2: AC COMFORTER SET (Multi-Set Selector + Winter Add-on)
+  // =========================================================================
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
         {/* Breadcrumb */}
-        <nav className="text-xs text-stone-500 mb-5 flex items-center gap-2">
-          <span>Home</span>
+        <nav className="text-xs text-stone-500 mb-5 flex flex-wrap items-center gap-2">
+          <Link href="/" className="hover:underline">
+            Home
+          </Link>
           <span>›</span>
-          <span>Bedding</span>
+          <Link href="/ac-comforter-set" className="hover:underline">
+            AC Comforter Sets
+          </Link>
           <span>›</span>
-          <span className="text-stone-800 font-medium">
+          <span className="text-stone-800 font-medium line-clamp-1">
             {product?.name || "Daisy AC Comforter Set – King Size"}
           </span>
         </nav>
@@ -130,60 +450,67 @@ export default function ProductDetails({ product }: { product?: any }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* LEFT COLUMN: Sticky Multi-Photo Gallery & Assurance */}
           <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
-            <div className="relative aspect-[4/4] w-full rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-sm">
+            <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-sm">
               <img
-                src={product?.images?.[selectedImage] || PRODUCT_IMAGES[selectedImage]}
+                src={productImages[selectedImage] || productImages[0]}
                 alt={product?.name || "MuskCrave Luxury Comforter Set"}
                 className="w-full h-full object-cover transition-all duration-300"
               />
 
-              {/* Top-Left Discount Badge */}
-              <div className="absolute top-4 left-4">
-                <span className="inline-flex items-center bg-stone-900 text-white text-[11px] font-bold tracking-wider px-2.5 py-1 rounded-full shadow">
-                  SAVE {savePercent}%
-                </span>
-              </div>
+              {savePercent > 0 && (
+                <div className="absolute top-4 left-4">
+                  <span className="inline-flex items-center bg-stone-900 text-white text-[11px] font-bold tracking-wider px-2.5 py-1 rounded-full shadow">
+                    SAVE {savePercent}%
+                  </span>
+                </div>
+              )}
 
-              {/* Top-Right Wishlist Button */}
               <button
+                type="button"
                 onClick={() => setWishlisted(!wishlisted)}
                 aria-label="Add to wishlist"
                 className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/95 backdrop-blur flex items-center justify-center shadow-md hover:scale-105 transition"
               >
-                <Heart
-                  className={`w-5 h-5 ${
-                    wishlisted ? "fill-red-500 text-red-500" : "text-stone-700"
+                <span
+                  className={`text-lg leading-none ${
+                    wishlisted ? "text-red-500" : "text-stone-700"
                   }`}
-                />
+                >
+                  {wishlisted ? "♥" : "♡"}
+                </span>
               </button>
 
-              {/* Bottom Image Counter */}
-              <span className="absolute bottom-4 left-4 bg-stone-900/80 text-white text-xs font-medium px-2.5 py-1 rounded-md">
-                {selectedImage + 1} / {PRODUCT_IMAGES.length}
-              </span>
+              {productImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrevImage}
+                    aria-label="Previous photo"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-900 flex items-center justify-center shadow-md transition"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextImage}
+                    aria-label="Next photo"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-900 flex items-center justify-center shadow-md transition"
+                  >
+                    ›
+                  </button>
+                </>
+              )}
 
-              {/* Real Customer Photos Pill */}
-              <a
-                href="#customer-reviews"
-                className="absolute bottom-4 right-4 bg-white/95 backdrop-blur border border-stone-200 rounded-full px-3.5 py-1.5 flex items-center gap-2 shadow-md hover:bg-stone-50 transition"
-              >
-                <Camera className="w-4 h-4 text-amber-700" />
-                <div className="text-left leading-tight">
-                  <p className="text-[11px] font-semibold text-stone-900">
-                    See photos from real customers
-                  </p>
-                  <p className="text-[10px] text-stone-500">
-                    Real homes, not studio shots ↓
-                  </p>
-                </div>
-              </a>
+              <span className="absolute bottom-4 left-4 bg-stone-900/80 text-white text-xs font-medium px-2.5 py-1 rounded-md">
+                {selectedImage + 1} / {productImages.length}
+              </span>
             </div>
 
-            {/* Thumbnail Strip */}
             <div className="grid grid-cols-5 gap-2.5">
-              {PRODUCT_IMAGES.map((img, idx) => (
+              {productImages.map((img, idx) => (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => setSelectedImage(idx)}
                   className={`relative aspect-square rounded-xl overflow-hidden border-2 transition ${
                     selectedImage === idx
@@ -200,33 +527,34 @@ export default function ProductDetails({ product }: { product?: any }) {
               ))}
             </div>
 
-            {/* 3 Trust Pillars (Desktop below gallery) */}
             <div className="hidden lg:grid grid-cols-3 gap-3 pt-2">
               <div className="bg-white border border-stone-200/80 rounded-xl p-3.5 text-center">
-                <RotateCcw className="w-5 h-5 mx-auto text-blue-600 mb-1.5" />
-                <p className="text-xs font-semibold text-stone-900">7-Day Returns</p>
-                <p className="text-[11px] text-stone-500">As per return policy</p>
+                <p className="text-xs font-semibold text-stone-900">
+                  7-Day Returns
+                </p>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  As per return policy
+                </p>
               </div>
               <div className="bg-white border border-stone-200/80 rounded-xl p-3.5 text-center">
-                <Truck className="w-5 h-5 mx-auto text-amber-600 mb-1.5" />
-                <p className="text-xs font-semibold text-stone-900">Free Shipping</p>
-                <p className="text-[11px] text-stone-500">Across India</p>
+                <p className="text-xs font-semibold text-stone-900">
+                  Free Shipping
+                </p>
+                <p className="text-[11px] text-stone-500 mt-0.5">Across India</p>
               </div>
               <div className="bg-white border border-stone-200/80 rounded-xl p-3.5 text-center">
-                <ShieldCheck className="w-5 h-5 mx-auto text-emerald-600 mb-1.5" />
                 <p className="text-xs font-semibold text-stone-900">
                   Lifetime Assurance
                 </p>
-                <p className="text-[11px] text-stone-500">
-                  Colour & shrinkage, with care
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  Colour &amp; shrinkage, with care
                 </p>
               </div>
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Product Details, Set Selector, Add-ons & Specs */}
+          {/* RIGHT COLUMN: AC Comforter Set Selector, Winter Add-On & Quick Overview */}
           <div className="lg:col-span-6 space-y-5">
-            {/* Title & Trust Pills */}
             <div>
               <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-800 mb-1">
                 MUSKCRAVE HOME LUXURY
@@ -236,22 +564,17 @@ export default function ProductDetails({ product }: { product?: any }) {
                   "DAISY AC COMFORTER SET – LIGHTWEIGHT, KING SIZE (90X100 INCHES)"}
               </h1>
 
-              {/* Feature Pills */}
               <div className="flex flex-wrap items-center gap-2.5 mt-3">
                 <span className="inline-flex items-center gap-1 text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Quality-checked in Panipat
+                  ✓ Quality-checked in Panipat
                 </span>
-
                 <span className="inline-flex items-center gap-1 text-xs font-medium bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-full">
-                  <ThermometerSnowflake className="w-3.5 h-3.5 text-sky-600" />
-                  Best at 14–28°C
+                  ❄ Best at 14–28°C
                 </span>
               </div>
             </div>
 
-            {/* Pricing Box */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-5 shadow-sm space-y-2.5">
+            <div className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-5 shadow-sm space-y-2">
               <div className="flex items-baseline gap-3">
                 <span className="text-3xl font-extrabold text-stone-900">
                   ₹{finalPrice.toLocaleString("en-IN")}
@@ -269,24 +592,21 @@ export default function ProductDetails({ product }: { product?: any }) {
               </p>
 
               {addDuvetCover && (
-                <p className="text-xs text-sky-800 font-medium flex items-center gap-1.5 pt-1">
-                  <Snowflake className="w-3.5 h-3.5 text-sky-600" />
-                  Includes winter duvet cover at ₹{duvetPrice} (₹{duvetMrp})
+                <p className="text-xs text-sky-800 font-medium pt-1">
+                  ❄ Includes winter duvet cover at ₹{duvetPrice} (₹{duvetMrp})
                 </p>
               )}
             </div>
 
             {/* STYLE / SET SELECTOR */}
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
-                  STYLE:{" "}
-                  <span className="font-semibold normal-case text-stone-900">
-                    {selectedSet.title}
-                    {addDuvetCover ? " + Duvet Cover" : ""}
-                  </span>
-                </p>
-              </div>
+              <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
+                STYLE:{" "}
+                <span className="font-semibold normal-case text-stone-900">
+                  {selectedSet.title}
+                  {addDuvetCover ? " + Duvet Cover" : ""}
+                </span>
+              </p>
 
               <div className="space-y-2.5">
                 {SET_OPTIONS.map((option) => {
@@ -314,7 +634,9 @@ export default function ProductDetails({ product }: { product?: any }) {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-stone-600">{option.subtitle}</p>
+                        <p className="text-xs text-stone-600">
+                          {option.subtitle}
+                        </p>
                         {option.highlight && (
                           <p className="text-xs font-medium text-emerald-700">
                             {option.highlight}
@@ -345,8 +667,7 @@ export default function ProductDetails({ product }: { product?: any }) {
             <div className="rounded-2xl border-2 border-teal-700/70 bg-teal-50/40 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 bg-teal-800 text-white text-[10px] font-bold tracking-wider px-3 py-1 rounded-full">
-                  <Snowflake className="w-3 h-3" />
-                  WINTER SPECIAL OFFER – COMPLETE YOUR BED
+                  ❄ WINTER SPECIAL OFFER – COMPLETE YOUR BED
                 </span>
                 <span className="text-xs font-bold text-emerald-700">
                   Save ₹400
@@ -377,32 +698,33 @@ export default function ProductDetails({ product }: { product?: any }) {
                 </div>
               </label>
 
-              {/* YOUR BED Visual Pills */}
               <div className="pt-2 border-t border-teal-200/70">
                 <p className="text-[10px] font-bold tracking-wider uppercase text-stone-500 mb-1.5">
                   YOUR BED INCLUDES
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {["Comforter", "Bedsheet", "Pillow covers", "Duvet cover"].map(
-                    (item) => {
-                      const included =
-                        selectedSet.includes.includes(item) ||
-                        (item === "Duvet cover" && addDuvetCover);
-                      return (
-                        <span
-                          key={item}
-                          className={`text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 ${
-                            included
-                              ? "bg-teal-800 text-white"
-                              : "bg-white text-stone-500 border border-stone-200"
-                          }`}
-                        >
-                          {included ? <Check className="w-3 h-3" /> : "+"}
-                          {item}
-                        </span>
-                      );
-                    }
-                  )}
+                  {[
+                    "Comforter",
+                    "Bedsheet",
+                    "Pillow covers",
+                    "Duvet cover",
+                  ].map((item) => {
+                    const included =
+                      selectedSet.includes.includes(item) ||
+                      (item === "Duvet cover" && addDuvetCover);
+                    return (
+                      <span
+                        key={item}
+                        className={`text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 ${
+                          included
+                            ? "bg-teal-800 text-white"
+                            : "bg-white text-stone-500 border border-stone-200"
+                        }`}
+                      >
+                        {included ? "✓" : "+"} {item}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -412,6 +734,7 @@ export default function ProductDetails({ product }: { product?: any }) {
               <div className="flex gap-3">
                 <div className="flex items-center justify-between border border-stone-300 bg-white rounded-xl px-3 w-28">
                   <button
+                    type="button"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     className="text-lg font-bold text-stone-600 hover:text-stone-900 px-1"
                   >
@@ -419,6 +742,7 @@ export default function ProductDetails({ product }: { product?: any }) {
                   </button>
                   <span className="font-bold text-sm">{quantity}</span>
                   <button
+                    type="button"
                     onClick={() => setQuantity(quantity + 1)}
                     className="text-lg font-bold text-stone-600 hover:text-stone-900 px-1"
                   >
@@ -426,31 +750,32 @@ export default function ProductDetails({ product }: { product?: any }) {
                   </button>
                 </div>
 
-                <button className="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm py-3.5 px-6 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
-                  <ShoppingBag className="w-4 h-4" />
+                <button
+                  type="button"
+                  className="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm py-3.5 px-6 rounded-xl shadow-sm transition"
+                >
                   Add to Cart · ₹
                   {(finalPrice * quantity).toLocaleString("en-IN")}
                 </button>
               </div>
 
-              <button className="w-full bg-white hover:bg-stone-50 text-stone-900 border-2 border-stone-900 font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition">
-                <Zap className="w-4 h-4 text-amber-600" />
+              <button
+                type="button"
+                className="w-full bg-white hover:bg-stone-50 text-stone-900 border-2 border-stone-900 font-bold text-sm py-3 rounded-xl transition"
+              >
                 Buy Now — Checkout Instantly
               </button>
             </div>
 
             {/* PINCODE DELIVERY CHECKER */}
             <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2.5">
-              <div className="flex items-start gap-2.5">
-                <Truck className="w-5 h-5 text-blue-700 mt-0.5" />
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-stone-900">
-                    CHECK DELIVERY TO YOUR PINCODE
-                  </p>
-                  <p className="text-xs text-emerald-700 font-medium">
-                    ● Ships directly from MuskCrave unit in Panipat, Haryana
-                  </p>
-                </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-stone-900">
+                  CHECK DELIVERY TO YOUR PINCODE
+                </p>
+                <p className="text-xs text-emerald-700 font-medium mt-0.5">
+                  ● Ships directly from MuskCrave unit in Panipat, Haryana
+                </p>
               </div>
 
               <form onSubmit={handleCheckPincode} className="flex gap-2">
@@ -476,81 +801,46 @@ export default function ProductDetails({ product }: { product?: any }) {
               )}
             </div>
 
-            {/* QUICK OVERVIEW (6 Icon Spec Cards) */}
+            {/* QUICK OVERVIEW */}
             <div className="pt-2 space-y-3">
               <h2 className="text-xs font-bold uppercase tracking-wider text-stone-700">
                 QUICK OVERVIEW
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="bg-white border border-stone-200/80 rounded-xl p-3 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center text-amber-700 shrink-0">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-stone-900">Fabric</p>
-                    <p className="text-xs text-stone-500">
-                      Super-soft micro cotton
-                    </p>
-                  </div>
+                <div className="bg-white border border-stone-200/80 rounded-xl p-3">
+                  <p className="text-xs font-bold text-stone-900">Fabric</p>
+                  <p className="text-xs text-stone-500">
+                    Super-soft micro cotton
+                  </p>
                 </div>
-
-                <div className="bg-white border border-stone-200/80 rounded-xl p-3 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-sky-50 flex items-center justify-center text-sky-700 shrink-0">
-                    <Feather className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-stone-900">Comfort</p>
-                    <p className="text-xs text-stone-500">170 GSM virgin fill</p>
-                  </div>
+                <div className="bg-white border border-stone-200/80 rounded-xl p-3">
+                  <p className="text-xs font-bold text-stone-900">Comfort</p>
+                  <p className="text-xs text-stone-500">170 GSM virgin fill</p>
                 </div>
-
-                <div className="bg-white border border-stone-200/80 rounded-xl p-3 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700 shrink-0">
-                    <Maximize2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-stone-900">Size</p>
-                    <p className="text-xs text-stone-500">
-                      90×100 inch · King / Queen
-                    </p>
-                  </div>
+                <div className="bg-white border border-stone-200/80 rounded-xl p-3">
+                  <p className="text-xs font-bold text-stone-900">Size</p>
+                  <p className="text-xs text-stone-500">
+                    90×100 inch · King / Queen
+                  </p>
                 </div>
-
-                <div className="bg-white border border-stone-200/80 rounded-xl p-3 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-purple-50 flex items-center justify-center text-purple-700 shrink-0">
-                    <Scale className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-stone-900">Weight</p>
-                    <p className="text-xs text-stone-500">~2 kg comforter</p>
-                  </div>
+                <div className="bg-white border border-stone-200/80 rounded-xl p-3">
+                  <p className="text-xs font-bold text-stone-900">Weight</p>
+                  <p className="text-xs text-stone-500">~2 kg comforter</p>
                 </div>
-
-                <div className="bg-white border border-stone-200/80 rounded-xl p-3 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-rose-50 flex items-center justify-center text-rose-700 shrink-0">
-                    <Palette className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-stone-900">Design</p>
-                    <p className="text-xs text-stone-500">
-                      Curated print, matched set
-                    </p>
-                  </div>
+                <div className="bg-white border border-stone-200/80 rounded-xl p-3">
+                  <p className="text-xs font-bold text-stone-900">Design</p>
+                  <p className="text-xs text-stone-500">
+                    Curated print, matched set
+                  </p>
                 </div>
-
-                <div className="bg-white border border-stone-200/80 rounded-xl p-3 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-teal-50 flex items-center justify-center text-teal-700 shrink-0">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-stone-900">Care</p>
-                    <p className="text-xs text-stone-500">Machine washable</p>
-                  </div>
+                <div className="bg-white border border-stone-200/80 rounded-xl p-3">
+                  <p className="text-xs font-bold text-stone-900">Care</p>
+                  <p className="text-xs text-stone-500">Machine washable</p>
                 </div>
               </div>
             </div>
 
-            {/* Payment Modes Footer (Without EMI) */}
+            {/* Payment Modes Footer */}
             <div className="pt-2 flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
               <span>Pay securely via:</span>
               {["UPI", "Credit Card", "Debit Card", "Net Banking"].map(
