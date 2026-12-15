@@ -1,4 +1,5 @@
 "use client";
+import NewArrivalsSection from "../components/home/NewArrivalsSection";
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
