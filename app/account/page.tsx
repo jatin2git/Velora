@@ -5,7 +5,7 @@ import Link from "next/link";
 import Header from "../Components/Header";
 import { supabase } from "../lib/supabase";
 
-type AuthTab = "mobile" | "email";
+type AuthTab = "email" | "mobile";
 type AccountTab = "orders" | "address";
 
 interface OrderRecord {
@@ -36,8 +36,8 @@ interface OrderRecord {
 }
 
 export default function AccountPage() {
-  // Login UI States
-  const [authTab, setAuthTab] = useState<AuthTab>("mobile");
+  // Default to Email login first, Mobile second
+  const [authTab, setAuthTab] = useState<AuthTab>("email");
   const [isSignUp, setIsSignUp] = useState(false);
 
   const [mobileInput, setMobileInput] = useState("");
@@ -98,7 +98,7 @@ export default function AccountPage() {
 
     async function initSession() {
       try {
-        // 1. Check Supabase Auth session
+        // 1. Check Supabase Auth session (Email login)
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -165,50 +165,7 @@ export default function AccountPage() {
     };
   }, []);
 
-  // Handler 1: Instant Mobile Login (No OTP)
-  const handleMobileLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setSuccessMsg("");
-
-    if (!/^[6-9][0-9]{9}$/.test(mobileInput)) {
-      setError("Please enter a valid 10-digit Indian mobile number.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const fetched = await fetchCustomerOrders(mobileInput, undefined);
-      const latestOrder = fetched[0];
-
-      const resolvedName =
-        latestOrder?.customer_name ||
-        [latestOrder?.first_name, latestOrder?.last_name]
-          .filter(Boolean)
-          .join(" ") ||
-        "MuskCrave Member";
-
-      if (typeof window !== "undefined") {
-        localStorage.setItem("muskcrave_member_mobile", mobileInput);
-      }
-
-      setLoggedInUser({
-        name: resolvedName,
-        mobile: mobileInput,
-        email:
-          latestOrder?.email &&
-          !String(latestOrder.email).endsWith("@muskcrave.in")
-            ? latestOrder.email
-            : "",
-      });
-    } catch {
-      setError("Unable to load account right now. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handler 2: Email & Password Login / Sign Up (Supabase Auth)
+  // Handler 1: Email & Password Login / Sign Up (Supabase Auth)
   const handleEmailAuth = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -295,6 +252,49 @@ export default function AccountPage() {
     }
   };
 
+  // Handler 2: Mobile Number Login (Order Lookup)
+  const handleMobileLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccessMsg("");
+
+    if (!/^[6-9][0-9]{9}$/.test(mobileInput)) {
+      setError("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const fetched = await fetchCustomerOrders(mobileInput, undefined);
+      const latestOrder = fetched[0];
+
+      const resolvedName =
+        latestOrder?.customer_name ||
+        [latestOrder?.first_name, latestOrder?.last_name]
+          .filter(Boolean)
+          .join(" ") ||
+        "MuskCrave Member";
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("muskcrave_member_mobile", mobileInput);
+      }
+
+      setLoggedInUser({
+        name: resolvedName,
+        mobile: mobileInput,
+        email:
+          latestOrder?.email &&
+          !String(latestOrder.email).endsWith("@muskcrave.in")
+            ? latestOrder.email
+            : "",
+      });
+    } catch {
+      setError("Unable to load account right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Sign Out Handler
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -337,7 +337,7 @@ export default function AccountPage() {
   }
 
   // =========================================================================
-  // VIEW 1: SPLIT-SCREEN LUXURY LOGIN (NO OTP)
+  // VIEW 1: SPLIT-SCREEN LUXURY LOGIN (EMAIL FIRST, MOBILE SECOND)
   // =========================================================================
   if (!loggedInUser) {
     return (
@@ -390,8 +390,24 @@ export default function AccountPage() {
                   </p>
                 </div>
 
-                {/* Smooth Mode Switcher Tabs */}
+                {/* Tab Switcher: Email First, Mobile Second */}
                 <div className="grid grid-cols-2 border-b border-stone-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthTab("email");
+                      setError("");
+                      setSuccessMsg("");
+                    }}
+                    className={`pb-3 text-xs font-bold tracking-[0.14em] uppercase transition-all border-b-2 ${
+                      authTab === "email"
+                        ? "border-[#1C1B18] text-[#1C1B18]"
+                        : "border-transparent text-stone-400 hover:text-stone-700"
+                    }`}
+                  >
+                    Email Login
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -407,79 +423,9 @@ export default function AccountPage() {
                   >
                     Mobile Login
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthTab("email");
-                      setError("");
-                      setSuccessMsg("");
-                    }}
-                    className={`pb-3 text-xs font-bold tracking-[0.14em] uppercase transition-all border-b-2 ${
-                      authTab === "email"
-                        ? "border-[#1C1B18] text-[#1C1B18]"
-                        : "border-transparent text-stone-400 hover:text-stone-700"
-                    }`}
-                  >
-                    Email &amp; Password
-                  </button>
                 </div>
 
-                {/* TAB 1: INSTANT MOBILE NUMBER LOGIN (NO OTP) */}
-                {authTab === "mobile" && (
-                  <form
-                    onSubmit={handleMobileLogin}
-                    className="space-y-4 transition-all duration-300"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-xs font-bold text-[#1C1B18]">
-                          Enter Mobile Number*
-                        </label>
-                        <span className="text-[10px] font-semibold bg-[#E8F5EC] text-[#1C6E32] px-2 py-0.5 rounded-full">
-                          Instant Access · No OTP
-                        </span>
-                      </div>
-
-                      <div className="flex items-center rounded-full border border-stone-300 focus-within:border-[#1C1B18] bg-white px-4 py-3 transition">
-                        <span className="text-xs font-bold text-[#1C1B18] pr-3 border-r border-stone-200">
-                          🇮🇳 +91
-                        </span>
-                        <input
-                          type="tel"
-                          maxLength={10}
-                          value={mobileInput}
-                          onChange={(e) => {
-                            setMobileInput(e.target.value.replace(/\D/g, ""));
-                            setError("");
-                          }}
-                          placeholder="10-digit mobile number"
-                          className="flex-1 pl-3 text-sm outline-none bg-transparent"
-                        />
-                      </div>
-                      <p className="mt-2 text-[11px] text-stone-500">
-                        Use the mobile number entered during checkout to load
-                        your orders automatically.
-                      </p>
-                    </div>
-
-                    {error && (
-                      <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700">
-                        {error}
-                      </p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full rounded-full bg-[#1C1B18] hover:bg-stone-800 py-3.5 text-xs font-bold tracking-[0.18em] uppercase text-white transition-all duration-300 disabled:opacity-50"
-                    >
-                      {loading ? "Loading Account..." : "Continue to My Account"}
-                    </button>
-                  </form>
-                )}
-
-                {/* TAB 2: EMAIL & PASSWORD (SUPABASE AUTH) */}
+                {/* TAB 1: EMAIL & PASSWORD (PRIMARY) */}
                 {authTab === "email" && (
                   <form
                     onSubmit={handleEmailAuth}
@@ -569,6 +515,55 @@ export default function AccountPage() {
                   </form>
                 )}
 
+                {/* TAB 2: MOBILE NUMBER LOGIN (SECONDARY) */}
+                {authTab === "mobile" && (
+                  <form
+                    onSubmit={handleMobileLogin}
+                    className="space-y-4 transition-all duration-300"
+                  >
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1B18] mb-1.5">
+                        Enter Mobile Number*
+                      </label>
+
+                      <div className="flex items-center rounded-full border border-stone-300 focus-within:border-[#1C1B18] bg-white px-4 py-3 transition">
+                        <span className="text-xs font-bold text-[#1C1B18] pr-3 border-r border-stone-200">
+                          🇮🇳 +91
+                        </span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          value={mobileInput}
+                          onChange={(e) => {
+                            setMobileInput(e.target.value.replace(/\D/g, ""));
+                            setError("");
+                          }}
+                          placeholder="10-digit mobile number"
+                          className="flex-1 pl-3 text-sm outline-none bg-transparent"
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] text-stone-500">
+                        Enter the mobile number used at checkout to view your
+                        orders and saved address.
+                      </p>
+                    </div>
+
+                    {error && (
+                      <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700">
+                        {error}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full rounded-full bg-[#1C1B18] hover:bg-stone-800 py-3.5 text-xs font-bold tracking-[0.18em] uppercase text-white transition-all duration-300 disabled:opacity-50"
+                    >
+                      {loading ? "Loading Account..." : "Continue to My Account"}
+                    </button>
+                  </form>
+                )}
+
                 {/* Bottom Trust Footer */}
                 <div className="pt-3 border-t border-stone-200/80 flex flex-wrap items-center justify-center gap-4 text-[11px] text-stone-500">
                   <span>✓ Direct Panipat Loom Craft</span>
@@ -641,10 +636,10 @@ export default function AccountPage() {
                   {loggedInUser.name}
                 </h2>
                 <div className="mt-2 space-y-1 text-xs text-stone-600">
+                  {loggedInUser.email && <p>Email: {loggedInUser.email}</p>}
                   {loggedInUser.mobile && (
                     <p>Mobile: +91 {loggedInUser.mobile}</p>
                   )}
-                  {loggedInUser.email && <p>Email: {loggedInUser.email}</p>}
                 </div>
               </div>
 
@@ -759,7 +754,7 @@ export default function AccountPage() {
                         </span>
                       </div>
 
-                      {/* Order Items Preview (if items array exists) */}
+                      {/* Order Items Preview */}
                       {Array.isArray(order.items) && order.items.length > 0 && (
                         <div className="space-y-3">
                           {order.items.map((item: any, i: number) => (
