@@ -62,12 +62,6 @@ const DEFAULT_COMFORTER_SETS: ComforterSetCard[] = [
   },
 ];
 
-const BEDSHEET_STYLES: SetOption[] = [
-  { id: "normal", name: "Normal", price: 0, mrp: 0 },
-  { id: "fitted", name: "Fitted", price: 0, mrp: 0 },
-  { id: "single", name: "Single", price: 0, mrp: 0 },
-];
-
 export default function ProductPage() {
   const params = useParams();
   const router = useRouter();
@@ -75,7 +69,8 @@ export default function ProductPage() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [selectedSet, setSelectedSet] = useState<ComforterSetCard | null>(null);
-  const [selectedBedsheetStyle, setSelectedBedsheetStyle] = useState<string>("Normal");
+  const [selectedBedsheetOption, setSelectedBedsheetOption] =
+    useState<SetOption | null>(null);
   const [addDuvetCover, setAddDuvetCover] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -97,6 +92,7 @@ export default function ProductPage() {
       if (!Number.isFinite(productId)) {
         setProduct(null);
         setSelectedSet(null);
+        setSelectedBedsheetOption(null);
         setLoading(false);
         return;
       }
@@ -112,14 +108,17 @@ export default function ProductPage() {
         console.error("Product loading error:", error.message);
         setProduct(null);
         setSelectedSet(null);
+        setSelectedBedsheetOption(null);
       } else if (data) {
         const setOptions: SetOption[] = Array.isArray(data.set_options)
-          ? data.set_options.map((option: any) => ({
-              id: String(option.id),
-              name: String(option.name),
-              mrp: Number(option.mrp) || 0,
-              price: Number(option.price) || 0,
-            }))
+          ? data.set_options
+              .filter((option: any) => option && option.name)
+              .map((option: any, index: number) => ({
+                id: String(option.id || `opt-${index}`),
+                name: String(option.name),
+                mrp: Number(option.mrp) || 0,
+                price: Number(option.price) || 0,
+              }))
           : [];
 
         const formattedProduct: Product = {
@@ -179,8 +178,15 @@ export default function ProductPage() {
       } else {
         setSelectedSet(DEFAULT_COMFORTER_SETS[0]);
       }
+      setSelectedBedsheetOption(null);
     } else {
       setSelectedSet(null);
+      // Optional style/size variants from DB (e.g., Normal, Fitted, Single)
+      if (product.setOptions && product.setOptions.length > 0) {
+        setSelectedBedsheetOption(product.setOptions[0]);
+      } else {
+        setSelectedBedsheetOption(null);
+      }
     }
   }, [product]);
 
@@ -243,8 +249,10 @@ export default function ProductPage() {
     categorySlug === "ac-comforter-set" ||
     productNameLower.includes("ac comforter");
 
-  const isBedsheet =
-    categorySlug === "bedsheet" || productNameLower.includes("bedsheet");
+  const hasOptionalVariants =
+    !isACComforter &&
+    Array.isArray(product.setOptions) &&
+    product.setOptions.length > 0;
 
   const rawImages: string[] = [];
   if (Array.isArray(product.images)) {
@@ -278,14 +286,19 @@ export default function ProductPage() {
   const duvetPrice = 599;
   const duvetMrp = 999;
 
+  // Dynamic Selling Price & MRP (uses selected style price if set > 0, else product base price)
   const sellingPrice = isACComforter
     ? Number(selectedSet?.price ?? product.price ?? 0) +
       (addDuvetCover ? duvetPrice : 0)
+    : selectedBedsheetOption && Number(selectedBedsheetOption.price) > 0
+    ? Number(selectedBedsheetOption.price)
     : Number(product.price ?? 0);
 
   const mrp = isACComforter
     ? Number(selectedSet?.mrp ?? product.mrp ?? 0) +
       (addDuvetCover ? duvetMrp : 0)
+    : selectedBedsheetOption && Number(selectedBedsheetOption.mrp) > 0
+    ? Number(selectedBedsheetOption.mrp)
     : Number(product.mrp ?? 0);
 
   const hasDiscount = mrp > sellingPrice && mrp > 0;
@@ -307,10 +320,10 @@ export default function ProductPage() {
       };
     }
 
-    if (isBedsheet) {
+    if (hasOptionalVariants && selectedBedsheetOption) {
       return {
-        id: selectedBedsheetStyle.toLowerCase(),
-        name: selectedBedsheetStyle,
+        id: selectedBedsheetOption.id,
+        name: selectedBedsheetOption.name,
         price: sellingPrice,
         mrp: mrp,
       };
@@ -610,33 +623,46 @@ export default function ProductPage() {
 
               <hr className="border-[#E5E0D6]" />
 
-              {isBedsheet && (
+              {/* OPTIONAL STYLE BAR (Renders only if set_options are added for this product) */}
+              {hasOptionalVariants && product.setOptions && (
                 <>
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-medium text-[#1C1B18]">
                         Style
                       </p>
                       <p className="text-xs text-[#6E6A61] mt-0.5">
-                        {selectedBedsheetStyle}
+                        {selectedBedsheetOption?.name}
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                      {BEDSHEET_STYLES.map((style) => {
-                        const active = selectedBedsheetStyle === style.name;
+                      {product.setOptions.map((opt) => {
+                        const active = selectedBedsheetOption?.id === opt.id;
                         return (
                           <button
-                            key={style.id}
+                            key={opt.id}
                             type="button"
-                            onClick={() => setSelectedBedsheetStyle(style.name)}
-                            className={`px-5 py-2 rounded-full text-xs font-medium tracking-wider uppercase transition border ${
+                            onClick={() => {
+                              setSelectedBedsheetOption(opt);
+                              setAdded(false);
+                            }}
+                            className={`px-4 py-2 rounded-full text-xs font-medium tracking-wider uppercase transition border flex items-center gap-1.5 ${
                               active
                                 ? "bg-[#0F0F0F] text-white border-[#0F0F0F]"
                                 : "bg-transparent text-[#1C1B18] border-[#1C1B18] hover:bg-black/5"
                             }`}
                           >
-                            {style.name}
+                            <span>{opt.name}</span>
+                            {Number(opt.price) > 0 && (
+                              <span
+                                className={`text-[11px] font-normal ${
+                                  active ? "text-stone-300" : "text-stone-500"
+                                }`}
+                              >
+                                · ₹{Number(opt.price).toLocaleString("en-IN")}
+                              </span>
+                            )}
                           </button>
                         );
                       })}

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -60,6 +59,14 @@ type ProductForm = {
 };
 
 const getSetOptions = (category: Category): FormSetOption[] => {
+  if (category === "bedsheet") {
+    return [
+      { id: "normal", name: "Normal", mrp: "", price: "" },
+      { id: "fitted", name: "Fitted", mrp: "", price: "" },
+      { id: "single", name: "Single", mrp: "", price: "" },
+    ];
+  }
+
   if (category === "comforter") {
     return [
       { id: "only-comforter", name: "Only Comforter", mrp: "", price: "" },
@@ -122,7 +129,7 @@ const emptyForm: ProductForm = {
   color: "",
   description: "",
   stock: "0",
-  setOptions: [],
+  setOptions: getSetOptions("bedsheet"),
 };
 
 const PAGE_SIZE = 20;
@@ -257,7 +264,10 @@ export default function AdminProductsPage() {
   }
 
   function resetForm() {
-    setForm(emptyForm);
+    setForm({
+      ...emptyForm,
+      setOptions: getSetOptions("bedsheet"),
+    });
     setSelectedFiles([]);
     setEditingProduct(null);
 
@@ -274,12 +284,16 @@ export default function AdminProductsPage() {
     const savedOptions = (product.set_options || []).map((option) => ({
       id: option.id,
       name: option.name,
-      mrp: String(option.mrp ?? ""),
-      price: String(option.price),
+      mrp: option.mrp ? String(option.mrp) : "",
+      price: option.price ? String(option.price) : "",
     }));
 
     const mergedOptions = defaultOptions.map((option) => {
-      const saved = savedOptions.find((item) => item.id === option.id);
+      const saved = savedOptions.find(
+        (item) =>
+          item.id.toLowerCase() === option.id.toLowerCase() ||
+          item.name.toLowerCase() === option.name.toLowerCase()
+      );
 
       return saved
         ? {
@@ -420,11 +434,15 @@ export default function AdminProductsPage() {
       return;
     }
 
-    const needsSetOptions =
+    // Mandatory set options for Comforter & AC Comforter Set
+    const requiresMandatorySets =
       form.category === "comforter" ||
       form.category === "ac-comforter-set";
 
-    if (needsSetOptions) {
+    // Optional style options for Bedsheet (Normal / Fitted / Single)
+    const isBedsheetCategory = form.category === "bedsheet";
+
+    if (requiresMandatorySets) {
       if (form.setOptions.length !== getSetOptions(form.category).length) {
         setMessage("Set options load nahi hue. Category dobara select karo.");
         return;
@@ -461,6 +479,34 @@ export default function AdminProductsPage() {
       }
     }
 
+    // Validate only the Bedsheet styles where user actually entered a price/MRP
+    if (isBedsheetCategory) {
+      for (const option of form.setOptions) {
+        const hasMrp = option.mrp.trim() !== "";
+        const hasPrice = option.price.trim() !== "";
+
+        if (!hasMrp && !hasPrice) continue; // Optional: skipped
+
+        if (!hasPrice || !Number.isFinite(Number(option.price)) || Number(option.price) <= 0) {
+          setMessage(`"${option.name}" style ki valid Selling Price enter karo (ya khali chhodo).`);
+          return;
+        }
+
+        if (hasMrp) {
+          const optMrp = Number(option.mrp);
+          const optPrice = Number(option.price);
+          if (!Number.isFinite(optMrp) || optMrp <= 0) {
+            setMessage(`"${option.name}" style ka valid MRP enter karo.`);
+            return;
+          }
+          if (optMrp < optPrice) {
+            setMessage(`"${option.name}" style ka MRP Selling Price se kam nahi ho sakta.`);
+            return;
+          }
+        }
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -476,14 +522,26 @@ export default function AdminProductsPage() {
 
       const allImages = [...existingImages, ...uploadedUrls];
 
-      const setOptions: SetOption[] = needsSetOptions
-        ? form.setOptions.map((option) => ({
+      let setOptions: SetOption[] = [];
+
+      if (requiresMandatorySets) {
+        setOptions = form.setOptions.map((option) => ({
+          id: option.id,
+          name: option.name,
+          mrp: Number(option.mrp),
+          price: Number(option.price),
+        }));
+      } else if (isBedsheetCategory) {
+        // Save only those styles where Selling Price > 0 was entered
+        setOptions = form.setOptions
+          .filter((option) => option.price.trim() !== "" && Number(option.price) > 0)
+          .map((option) => ({
             id: option.id,
             name: option.name,
-            mrp: Number(option.mrp),
+            mrp: option.mrp.trim() !== "" ? Number(option.mrp) : 0,
             price: Number(option.price),
-          }))
-        : [];
+          }));
+      }
 
       const productData = {
         name: form.name.trim(),
@@ -595,6 +653,8 @@ export default function AdminProductsPage() {
     router.replace("/admin/login");
   }
 
+  const isOptionalVariants = form.category === "bedsheet";
+
   return (
     <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
       <header className="border-b border-[#dedbd5] bg-white px-5 py-5 md:px-10">
@@ -690,17 +750,18 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-  <label className="mb-2 block text-xs tracking-wider">
-    HSN CODE
-  </label>
-  <select
-    value="6304"
-    disabled
-    className="w-full border border-[#dedbd5] bg-[#f8f6f2] px-4 py-3 text-sm outline-none"
-  >
-    <option value="6304">6304 - Other furnishing articles</option>
-  </select>
-</div>
+                <label className="mb-2 block text-xs tracking-wider">
+                  HSN CODE
+                </label>
+                <select
+                  value="6304"
+                  disabled
+                  className="w-full border border-[#dedbd5] bg-[#f8f6f2] px-4 py-3 text-sm outline-none"
+                >
+                  <option value="6304">6304 - Other furnishing articles</option>
+                </select>
+              </div>
+
               <div>
                 <label className="mb-2 block text-xs tracking-wider">
                   MRP / ORIGINAL PRICE (₹)
@@ -764,12 +825,23 @@ export default function AdminProductsPage() {
 
               {form.setOptions.length > 0 && (
                 <div className="border border-[#ded2c1] bg-[#faf7f0] p-4 md:col-span-2">
-                  <h4 className="font-serif text-xl">
-                    Set Options & Individual Prices
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-serif text-xl">
+                      {isOptionalVariants
+                        ? "Bedsheet Style Options & Individual Prices (Optional)"
+                        : "Set Options & Individual Prices"}
+                    </h4>
+                    {isOptionalVariants && (
+                      <span className="rounded-full bg-[#e9e2d6] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#4a4238]">
+                        OPTIONAL
+                      </span>
+                    )}
+                  </div>
+
                   <p className="mb-4 mt-1 text-xs text-[#817970]">
-                    Har set ka MRP aur discounted selling price alag enter
-                    karo. Product page par MRP cut hokar selling price dikhegi.
+                    {isOptionalVariants
+                      ? "Agar is bedsheet mein Normal, Fitted ya Single ke alag rates hain toh unke MRP aur Selling Price bhar dein. Jin styles ko khali chhodenge woh product page par nahi dikhenge."
+                      : "Har set ka MRP aur discounted selling price alag enter karo. Product page par MRP cut hokar selling price dikhegi."}
                   </p>
 
                   <div className="space-y-3">
@@ -784,36 +856,36 @@ export default function AdminProductsPage() {
 
                         <div>
                           <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
-                            MRP (₹)
+                            MRP (₹) {isOptionalVariants ? "(Optional)" : ""}
                           </label>
                           <input
                             type="number"
                             min="1"
                             step="0.01"
-                            required
+                            required={!isOptionalVariants}
                             value={option.mrp ?? ""}
                             onChange={(e) =>
                               updateSetOption(index, "mrp", e.target.value)
                             }
-                            placeholder="Enter MRP"
+                            placeholder={isOptionalVariants ? "Optional" : "Enter MRP"}
                             className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
                           />
                         </div>
 
                         <div>
                           <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
-                            SELLING PRICE (₹)
+                            SELLING PRICE (₹) {isOptionalVariants ? "(Optional)" : ""}
                           </label>
                           <input
                             type="number"
                             min="1"
                             step="0.01"
-                            required
+                            required={!isOptionalVariants}
                             value={option.price ?? ""}
                             onChange={(e) =>
                               updateSetOption(index, "price", e.target.value)
                             }
-                            placeholder="Enter price"
+                            placeholder={isOptionalVariants ? "Optional" : "Enter price"}
                             className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
                           />
                         </div>
@@ -1068,9 +1140,11 @@ export default function AdminProductsPage() {
                           {product.set_options.map((option) => (
                             <p key={option.id}>
                               {option.name}:{" "}
-                              <span className="line-through">
-                                ₹{Number(option.mrp).toLocaleString("en-IN")}
-                              </span>{" "}
+                              {Number(option.mrp) > Number(option.price) && (
+                                <span className="line-through">
+                                  ₹{Number(option.mrp).toLocaleString("en-IN")}{" "}
+                                </span>
+                              )}
                               <strong className="text-[#42382e]">
                                 ₹{Number(option.price).toLocaleString("en-IN")}
                               </strong>
