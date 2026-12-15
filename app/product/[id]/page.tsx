@@ -68,21 +68,17 @@ const BEDSHEET_STYLES: SetOption[] = [
   { id: "single", name: "Single", price: 0, mrp: 0 },
 ];
 
-export default function ProductPage({
-  product: initialProduct,
-}: {
-  product?: Product | null;
-}) {
+export default function ProductPage() {
   const params = useParams();
   const router = useRouter();
   const { addToCart } = useCart();
 
-  const [product, setProduct] = useState<Product | null>(initialProduct || null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [selectedSet, setSelectedSet] = useState<ComforterSetCard | null>(null);
   const [selectedBedsheetStyle, setSelectedBedsheetStyle] = useState<string>("Normal");
   const [addDuvetCover, setAddDuvetCover] = useState(false);
 
-  const [loading, setLoading] = useState(!initialProduct);
+  const [loading, setLoading] = useState(true);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
@@ -94,12 +90,6 @@ export default function ProductPage({
   const [deliveryMsg, setDeliveryMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialProduct) {
-      setProduct(initialProduct);
-      setLoading(false);
-      return;
-    }
-
     async function loadProduct() {
       setLoading(true);
       const productId = Number(params?.id);
@@ -158,9 +148,8 @@ export default function ProductPage({
     }
 
     loadProduct();
-  }, [params?.id, initialProduct]);
+  }, [params?.id]);
 
-  // Initialize Comforter Set options once product loads
   useEffect(() => {
     if (!product) return;
 
@@ -257,7 +246,6 @@ export default function ProductPage({
   const isBedsheet =
     categorySlug === "bedsheet" || productNameLower.includes("bedsheet");
 
-  // Unique gallery images
   const rawImages: string[] = [];
   if (Array.isArray(product.images)) {
     product.images.forEach((img) => {
@@ -270,7 +258,6 @@ export default function ProductPage({
   const productImages =
     rawImages.length > 0 ? rawImages : ["/MuskCrave-luxury-bedroom-hero.webp"];
 
-  // Comforter set options list (DB options if available, else defaults)
   const comforterOptionsList: ComforterSetCard[] =
     product.setOptions && product.setOptions.length > 0
       ? product.setOptions.map((opt, idx) => {
@@ -308,7 +295,6 @@ export default function ProductPage({
 
   const canPurchase = product.stock > 0;
 
-  // Build exact SetOption payload for CartContext
   const buildCartOption = (): SetOption | undefined => {
     if (isACComforter && selectedSet) {
       return {
@@ -471,9 +457,6 @@ export default function ProductPage({
     </footer>
   );
 
-  // =========================================================================
-  // LAYOUT 1: BEDSHEET, PILLOW COVERS, DUVET COVER & PLAIN COMFORTER
-  // =========================================================================
   if (!isACComforter) {
     const descriptionBullets: string[] = product.description
       ? String(product.description)
@@ -496,7 +479,6 @@ export default function ProductPage({
 
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-6 lg:py-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
-            {/* LEFT COLUMN: Multi-Photo Gallery */}
             <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-3.5">
               <div className="group relative aspect-square w-full overflow-hidden rounded-2xl bg-[#EFECE6] border border-[#E5E0D6]">
                 <img
@@ -561,7 +543,6 @@ export default function ProductPage({
                 </span>
               </div>
 
-              {/* Thumbnail Strip */}
               <div className="grid grid-cols-5 gap-2.5">
                 {productImages.map((img, idx) => (
                   <button
@@ -584,14 +565,12 @@ export default function ProductPage({
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Minimalist Title, Price, Style Pills, Working Buttons & Description */}
             <div className="lg:col-span-6 lg:pt-2 space-y-6">
               <div className="space-y-3">
                 <h1 className="text-2xl sm:text-[32px] font-normal tracking-[0.03em] text-[#1C1B18] uppercase leading-[1.25]">
                   {product.name}
                 </h1>
 
-                {/* Price & Discount Row (No Ratings) */}
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <span className="text-base sm:text-lg font-medium text-[#D95338]">
                     Rs.{" "}
@@ -631,7 +610,6 @@ export default function ProductPage({
 
               <hr className="border-[#E5E0D6]" />
 
-              {/* Style Pill Selector (NORMAL / FITTED / SINGLE for Bedsheets) */}
               {isBedsheet && (
                 <>
                   <div className="flex items-center justify-between gap-4">
@@ -669,7 +647,6 @@ export default function ProductPage({
                 </>
               )}
 
-              {/* Quantity Pill + Working ADD TO CART + BUY NOW */}
               <div className="space-y-3 pt-1">
                 <div className="flex items-center gap-3.5">
                   <div className="flex items-center justify-between border border-[#1C1B18] rounded-full px-4 py-3 w-32 shrink-0">
@@ -739,7 +716,6 @@ export default function ProductPage({
                 </button>
               </div>
 
-              {/* Collapsible Description Accordion */}
               <div className="pt-2">
                 <button
                   type="button"
@@ -763,7 +739,6 @@ export default function ProductPage({
                 )}
               </div>
 
-              {/* Subtle Return & Panipat Quality Note */}
               <div className="pt-2 border-t border-[#E5E0D6] flex flex-wrap items-center gap-6 text-xs text-[#57544D]">
                 <span className="flex items-center gap-1.5">
                   <span>↻</span> Free 7 Days Returns
@@ -803,15 +778,11 @@ export default function ProductPage({
     );
   }
 
-  // =========================================================================
-  // LAYOUT 2: AC COMFORTER SET (Multi-Set Selector + Winter Add-on + Working Cart)
-  // =========================================================================
   return (
     <main className="min-h-screen bg-[#FAF8F5] text-stone-900">
       <Header />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
-        {/* Breadcrumb */}
         <nav className="text-xs text-stone-500 mb-5 flex flex-wrap items-center gap-2">
           <Link href="/" className="hover:underline">
             Home
@@ -826,9 +797,7 @@ export default function ProductPage({
           </span>
         </nav>
 
-        {/* Main 2-Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* LEFT COLUMN: Sticky Multi-Photo Gallery & Assurance */}
           <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
             <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-sm">
               <img
@@ -938,7 +907,6 @@ export default function ProductPage({
             </div>
           </div>
 
-          {/* RIGHT COLUMN: AC Comforter Set Selector, Winter Add-On & Working Buttons */}
           <div className="lg:col-span-6 space-y-5">
             <div>
               <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-800 mb-1">
@@ -986,7 +954,6 @@ export default function ProductPage({
               )}
             </div>
 
-            {/* STYLE / SET SELECTOR */}
             <div className="space-y-2.5">
               <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
                 STYLE:{" "}
@@ -1056,7 +1023,6 @@ export default function ProductPage({
               </div>
             </div>
 
-            {/* WINTER SPECIAL OFFER ADD-ON BOX */}
             <div className="rounded-2xl border-2 border-teal-700/70 bg-teal-50/40 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 bg-teal-800 text-white text-[10px] font-bold tracking-wider px-3 py-1 rounded-full">
@@ -1122,7 +1088,6 @@ export default function ProductPage({
               </div>
             </div>
 
-            {/* QUANTITY + WORKING ADD TO CART / BUY NOW */}
             <div className="space-y-2.5 pt-1">
               <div className="flex gap-3">
                 <div className="flex items-center justify-between border border-stone-300 bg-white rounded-xl px-3 w-28">
@@ -1175,7 +1140,6 @@ export default function ProductPage({
               </button>
             </div>
 
-            {/* PINCODE DELIVERY CHECKER */}
             <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2.5">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-stone-900">
@@ -1209,7 +1173,6 @@ export default function ProductPage({
               )}
             </div>
 
-            {/* QUICK OVERVIEW */}
             <div className="pt-2 space-y-3">
               <h2 className="text-xs font-bold uppercase tracking-wider text-stone-700">
                 QUICK OVERVIEW
@@ -1248,7 +1211,6 @@ export default function ProductPage({
               </div>
             </div>
 
-            {/* Payment Modes Footer */}
             <div className="pt-2 flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
               <span>Pay securely via:</span>
               {["UPI", "Credit Card", "Debit Card", "Net Banking"].map(
