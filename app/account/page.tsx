@@ -1,763 +1,887 @@
-
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
-import { supabase } from "../lib/supabase";
-import { User } from "@supabase/supabase-js";
+import React, { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import Header from "../Components/Header";
+import { supabase } from "../lib/supabase";
 
-type Profile = {
-  full_name: string;
-  phone: string;
-};
+type AuthTab = "mobile" | "email";
+type AccountTab = "orders" | "address";
 
-type Mode = "login" | "signup";
+interface OrderRecord {
+  id: string | number;
+  order_id?: string;
+  created_at?: string;
+  customer_name?: string;
+  first_name?: string;
+  last_name?: string;
+  mobile?: string;
+  customer_mobile?: string;
+  email?: string;
+  customer_email?: string;
+  address?: string;
+  customer_address?: string;
+  city?: string;
+  customer_city?: string;
+  state?: string;
+  customer_state?: string;
+  pin?: string;
+  pincode?: string;
+  total?: number;
+  subtotal?: number;
+  shipping?: number;
+  payment_method?: string;
+  status?: string;
+  items?: any[];
+}
 
 export default function AccountPage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile>({
-    full_name: "",
-    phone: "",
-  });
+  // Login UI States
+  const [authTab, setAuthTab] = useState<AuthTab>("mobile");
+  const [isSignUp, setIsSignUp] = useState(false);
 
-  const [mode, setMode] = useState<Mode>("login");
-  const [loading, setLoading] = useState(true);
-  const [myOrders, setMyOrders] = useState<any[]>([]);
+  const [mobileInput, setMobileInput] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [fullNameInput, setFullNameInput] = useState("");
 
-  const [ordersLoading, setOrdersLoading] = useState(false);
-  const [returnRequests, setReturnRequests] = useState<any[]>([]);
-  const [returnReasons, setReturnReasons] = useState<Record<string, string>>({});
-  const [returnSubmittingId, setReturnSubmittingId] = useState<string | null>(null);
+  // Authenticated Session States
+  const [loggedInUser, setLoggedInUser] = useState<{
+    name: string;
+    mobile?: string;
+    email?: string;
+  } | null>(null);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [activeAccountTab, setActiveAccountTab] =
+    useState<AccountTab>("orders");
 
-  const [submitting, setSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-
-  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
   const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
 
-  useEffect(() => {
-    const getInitialSession = async () => {
-      const { data } = await supabase.auth.getSession();
-      setUser(data.session?.user ?? null);
-      setLoading(false);
-    };
-
-    getInitialSession();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    const fetchMyOrders = async () => {
-      if (!user) {
-        setMyOrders([]);
-        setReturnRequests([]);
-        return;
-      }
-
-      setOrdersLoading(true);
-
-      const { data, error } = await supabase
+  // Fetch Orders from Supabase by Mobile or Email
+  const fetchCustomerOrders = async (mobile?: string, email?: string) => {
+    try {
+      let query = supabase
         .from("orders")
         .select("*")
-        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
-      const { data: requests, error: requestsError } = await supabase
-        .from("return_requests")
-        .select("id, order_id, reason, status, created_at")
-        .eq("user_id", user.id);
-
-      if (requestsError) {
-        console.error("Return requests error:", requestsError);
+      if (mobile && email && !email.endsWith("@muskcrave.in")) {
+        query = query.or(
+          `mobile.eq.${mobile},customer_mobile.eq.${mobile},email.eq.${email},customer_email.eq.${email}`
+        );
+      } else if (mobile) {
+        query = query.or(`mobile.eq.${mobile},customer_mobile.eq.${mobile}`);
+      } else if (email) {
+        query = query.or(`email.eq.${email},customer_email.eq.${email}`);
       } else {
-        setReturnRequests(requests || []);
+        setOrders([]);
+        return [];
       }
 
-      if (error) {
-        console.error("My orders loading error:", error.message);
-      } else {
-        setMyOrders(data || []);
+      const { data, error: fetchErr } = await query;
+      if (!fetchErr && Array.isArray(data)) {
+        setOrders(data);
+        return data;
       }
+    } catch (err) {
+      console.error("Error fetching orders:", err);
+    }
+    return [];
+  };
 
-      setOrdersLoading(false);
-    };
-
-    fetchMyOrders();
-  }, [user]);
-
+  // Restore session on page load (Supabase Auth or Saved Mobile Session)
   useEffect(() => {
-    const fetchProfile = async () => {
-      if (!user) return;
+    let cancelled = false;
 
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("full_name, phone")
-        .eq("id", user.id)
-        .maybeSingle();
+    async function initSession() {
+      try {
+        // 1. Check Supabase Auth session
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      if (error) {
-        console.error("Profile loading error:", error.message);
-        return;
+        if (session?.user && !cancelled) {
+          const userEmail = session.user.email || "";
+          const userName =
+            session.user.user_metadata?.full_name ||
+            userEmail.split("@")[0] ||
+            "MuskCrave Member";
+
+          const fetched = await fetchCustomerOrders(undefined, userEmail);
+          const latestOrder = fetched[0];
+          const resolvedName =
+            latestOrder?.customer_name ||
+            [latestOrder?.first_name, latestOrder?.last_name]
+              .filter(Boolean)
+              .join(" ") ||
+            userName;
+
+          setLoggedInUser({
+            name: resolvedName,
+            email: userEmail,
+            mobile: latestOrder?.mobile || latestOrder?.customer_mobile || "",
+          });
+          setInitializing(false);
+          return;
+        }
+
+        // 2. Check saved Mobile Login in localStorage
+        const savedMobile =
+          typeof window !== "undefined"
+            ? localStorage.getItem("muskcrave_member_mobile")
+            : null;
+
+        if (savedMobile && /^[6-9][0-9]{9}$/.test(savedMobile) && !cancelled) {
+          const fetched = await fetchCustomerOrders(savedMobile, undefined);
+          const latestOrder = fetched[0];
+          const resolvedName =
+            latestOrder?.customer_name ||
+            [latestOrder?.first_name, latestOrder?.last_name]
+              .filter(Boolean)
+              .join(" ") ||
+            "MuskCrave Member";
+
+          setLoggedInUser({
+            name: resolvedName,
+            mobile: savedMobile,
+            email:
+              latestOrder?.email &&
+              !String(latestOrder.email).endsWith("@muskcrave.in")
+                ? latestOrder.email
+                : "",
+          });
+        }
+      } finally {
+        if (!cancelled) setInitializing(false);
+      }
+    }
+
+    initSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Handler 1: Instant Mobile Login (No OTP)
+  const handleMobileLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccessMsg("");
+
+    if (!/^[6-9][0-9]{9}$/.test(mobileInput)) {
+      setError("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const fetched = await fetchCustomerOrders(mobileInput, undefined);
+      const latestOrder = fetched[0];
+
+      const resolvedName =
+        latestOrder?.customer_name ||
+        [latestOrder?.first_name, latestOrder?.last_name]
+          .filter(Boolean)
+          .join(" ") ||
+        "MuskCrave Member";
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("muskcrave_member_mobile", mobileInput);
       }
 
-      if (data) {
-        setProfile({
-          full_name: data.full_name || "",
-          phone: data.phone || "",
+      setLoggedInUser({
+        name: resolvedName,
+        mobile: mobileInput,
+        email:
+          latestOrder?.email &&
+          !String(latestOrder.email).endsWith("@muskcrave.in")
+            ? latestOrder.email
+            : "",
+      });
+    } catch {
+      setError("Unable to load account right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handler 2: Email & Password Login / Sign Up (Supabase Auth)
+  const handleEmailAuth = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccessMsg("");
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (passwordInput.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (isSignUp) {
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email: emailInput.trim(),
+          password: passwordInput,
+          options: {
+            data: {
+              full_name: fullNameInput.trim() || "MuskCrave Member",
+            },
+          },
         });
 
-        setFullName(data.full_name || "");
-        setPhone(data.phone || "");
+        if (signUpErr) {
+          setError(signUpErr.message);
+          setLoading(false);
+          return;
+        }
+
+        if (data.session) {
+          const fetched = await fetchCustomerOrders(
+            undefined,
+            emailInput.trim()
+          );
+          setLoggedInUser({
+            name: fullNameInput.trim() || "MuskCrave Member",
+            email: emailInput.trim(),
+            mobile: fetched[0]?.mobile || "",
+          });
+        } else {
+          setSuccessMsg(
+            "Account created! Please check your email inbox to confirm, or sign in."
+          );
+          setIsSignUp(false);
+        }
+      } else {
+        const { data, error: signInErr } =
+          await supabase.auth.signInWithPassword({
+            email: emailInput.trim(),
+            password: passwordInput,
+          });
+
+        if (signInErr) {
+          setError(signInErr.message);
+          setLoading(false);
+          return;
+        }
+
+        const userEmail = data.user?.email || emailInput.trim();
+        const fetched = await fetchCustomerOrders(undefined, userEmail);
+        const latestOrder = fetched[0];
+        const resolvedName =
+          latestOrder?.customer_name ||
+          [latestOrder?.first_name, latestOrder?.last_name]
+            .filter(Boolean)
+            .join(" ") ||
+          data.user?.user_metadata?.full_name ||
+          userEmail.split("@")[0];
+
+        setLoggedInUser({
+          name: resolvedName,
+          email: userEmail,
+          mobile: latestOrder?.mobile || "",
+        });
       }
-    };
+    } catch {
+      setError("Authentication failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchProfile();
-  }, [user]);
-
-  const resetMessages = () => {
-    setMessage("");
+  // Sign Out Handler
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("muskcrave_member_mobile");
+    }
+    setLoggedInUser(null);
+    setOrders([]);
+    setMobileInput("");
+    setPasswordInput("");
     setError("");
   };
 
-  const handleReturnRequest = async (order: any) => {
-    if (!user) return;
-
-    const reason = returnReasons[String(order.id)]?.trim();
-
-    if (!reason) {
-      setError("Please enter a reason for your return.");
-      return;
-    }
-
-    if (!order.delivered_at) {
-      setError("Delivery date is not available for this order.");
-      return;
-    }
-
-    const deliveredAt = new Date(order.delivered_at).getTime();
-    const now = Date.now();
-    const sevenDays = 7 * 24 * 60 * 60 * 1000;
-
-    if (now < deliveredAt || now - deliveredAt > sevenDays) {
-      setError("The 7-day return window has expired.");
-      return;
-    }
-
-    resetMessages();
-    setReturnSubmittingId(String(order.id));
-
-    const { data, error } = await supabase
-      .from("return_requests")
-      .insert({
-        order_id: order.id,
-        user_id: user.id,
-        reason,
-        status: "Pending",
-      })
-      .select("id, order_id, reason, status, created_at")
-      .single();
-
-    if (error) {
-      setError(
-        error.code === "23505"
-          ? "A return request already exists for this order."
-          : "Return request could not be submitted. Please try again."
-      );
-    } else {
-      setReturnRequests((current) => [...current, data]);
-      setReturnReasons((current) => ({
-        ...current,
-        [String(order.id)]: "",
-      }));
-      setMessage("Your return request has been submitted successfully.");
-    }
-
-    setReturnSubmittingId(null);
+  // Helper: Get Order Step Index for Progress Bar
+  const getOrderStepIndex = (status?: string) => {
+    const s = String(status || "").toLowerCase();
+    if (s.includes("deliver")) return 3;
+    if (s.includes("ship") || s.includes("dispatch") || s.includes("transit"))
+      return 2;
+    if (s.includes("pack") || s.includes("process")) return 1;
+    return 0;
   };
 
-  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    resetMessages();
-    setSubmitting(true);
-
-    try {
-      const response = await fetch("/api/account", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          action: "login",
-          phone,
-          password,
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.session) {
-        setError(result.error || "Login failed. Please try again.");
-        setSubmitting(false);
-        return;
-      }
-
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token: result.session.access_token,
-        refresh_token: result.session.refresh_token,
-      });
-
-      if (sessionError) {
-        setError("Login could not be completed. Please try again.");
-      } else {
-        setMessage("Welcome back to MuskCrave!");
-        setPassword("");
-      }
-    } catch {
-      setError("Something went wrong. Please try again.");
-    }
-
-    setSubmitting(false);
-  };
-
-  const handleSignup = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    resetMessages();
-    setSubmitting(true);
-
-    try {
-      const signupResponse = await fetch("/api/account", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          action: "signup",
-          fullName,
-          phone,
-          password,
-        }),
-      });
-
-      const signupResult = await signupResponse.json();
-
-      if (!signupResponse.ok) {
-        setError(signupResult.error || "Account could not be created.");
-        setSubmitting(false);
-        return;
-      }
-
-      const loginResponse = await fetch("/api/account", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          action: "login",
-          phone,
-          password,
-        }),
-      });
-
-      const loginResult = await loginResponse.json();
-
-      if (!loginResponse.ok || !loginResult.session) {
-        setMessage("Account created successfully. Please sign in.");
-        setMode("login");
-        setPassword("");
-        setSubmitting(false);
-        return;
-      }
-
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token: loginResult.session.access_token,
-        refresh_token: loginResult.session.refresh_token,
-      });
-
-      if (sessionError) {
-        setMessage("Account created. Please sign in.");
-        setMode("login");
-        setPassword("");
-      } else {
-        setMessage("Your MuskCrave account is ready!");
-        setPassword("");
-      }
-    } catch {
-      setError("Something went wrong. Please try again.");
-    }
-
-    setSubmitting(false);
-  };
-
-  const handleProfileUpdate = async (
-    e: FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
-
-    if (!user) return;
-
-    resetMessages();
-    setSubmitting(true);
-
-    const name = fullName.trim();
-
-    if (!name || name.length > 100) {
-      setError("Please enter a valid full name.");
-      setSubmitting(false);
-      return;
-    }
-
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        full_name: name,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", user.id);
-
-    if (error) {
-      setError(error.message);
-    } else {
-      setProfile({
-        ...profile,
-        full_name: name,
-      });
-
-      setMessage("Your personal details have been updated.");
-    }
-
-    setSubmitting(false);
-  };
-
-  const handleLogout = async () => {
-    resetMessages();
-
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      setError(error.message);
-    } else {
-      setPassword("");
-      setFullName("");
-      setPhone("");
-      setProfile({
-        full_name: "",
-        phone: "",
-      });
-      setMessage("You have been logged out.");
-      setMode("login");
-    }
-  };
-
-  if (loading) {
+  // Loading Skeleton
+  if (initializing) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F5F0E7] text-[#42382E]">
-        <p className="text-sm tracking-widest">LOADING YOUR ACCOUNT...</p>
+      <main className="min-h-screen bg-[#FAF8F5] text-[#1C1B18]">
+        <Header />
+        <div className="mx-auto max-w-6xl px-4 py-16 grid md:grid-cols-2 gap-8">
+          <div className="aspect-[4/3] rounded-2xl bg-stone-200/70 animate-pulse" />
+          <div className="space-y-4 py-6">
+            <div className="h-4 w-32 bg-stone-200 rounded-full animate-pulse" />
+            <div className="h-8 w-64 bg-stone-200 rounded-full animate-pulse" />
+            <div className="h-12 w-full bg-stone-200 rounded-full animate-pulse mt-6" />
+            <div className="h-12 w-full bg-stone-200 rounded-full animate-pulse" />
+          </div>
+        </div>
       </main>
     );
   }
 
-  return (
-    <main className="min-h-screen bg-[#F5F0E7] text-[#42382E]">
-      <header className="border-b border-[#DED2C1] bg-[#FFFCF7] px-5 py-5">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <Link
-            href="/"
-            className="font-serif text-2xl tracking-[0.18em] sm:text-3xl"
-          >
-            MuskCrave
-          </Link>
+  // =========================================================================
+  // VIEW 1: SPLIT-SCREEN LUXURY LOGIN (NO OTP)
+  // =========================================================================
+  if (!loggedInUser) {
+    return (
+      <main className="min-h-screen bg-[#FAF8F5] text-[#1C1B18] flex flex-col">
+        <Header />
 
-          <Link
-            href="/"
-            className="text-xs tracking-wider text-[#8C6D4B] transition hover:text-[#42382E] sm:text-sm"
-          >
-            CONTINUE SHOPPING
-          </Link>
-        </div>
-      </header>
+        <section className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 lg:py-12">
+          <div className="w-full max-w-5xl rounded-3xl border border-[#E5E0D6] bg-white overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-12 transition-all duration-500">
+            {/* LEFT SIDE: EDITORIAL BEDROOM PHOTO & STORY */}
+            <div className="lg:col-span-6 relative min-h-[260px] sm:min-h-[340px] lg:min-h-[580px] bg-[#EAE4DA]">
+              <img
+                src="/MuskCrave-luxury-bedroom-hero.webp"
+                alt="MuskCrave Handloom Bedroom"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/15" />
 
-      <section className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
-        <div className="mb-10 text-center">
-          <p className="text-[10px] tracking-[0.35em] text-[#8C6D4B]">
-            THE ART OF TEXTILES
-          </p>
-
-          <h1 className="mt-4 font-serif text-4xl sm:text-5xl">
-            {user ? "My Account" : "Welcome to MuskCrave"}
-          </h1>
-
-          <p className="mt-3 text-sm text-[#817568]">
-            {user
-              ? `Welcome back, ${profile.full_name || "Customer"}`
-              : "Your personal space for a beautiful shopping experience."}
-          </p>
-        </div>
-
-        {message && (
-          <div className="mx-auto mb-6 max-w-2xl border border-[#C4A989] bg-[#F0E9DD] px-5 py-3 text-sm text-[#66513B]">
-            {message}
-          </div>
-        )}
-
-        {error && (
-          <div className="mx-auto mb-6 max-w-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
-        {user ? (
-          <div className="grid gap-6 lg:grid-cols-[0.8fr_1.5fr]">
-            <div className="space-y-6">
-              <div className="border border-[#DED2C1] bg-[#FFFCF7] p-7 sm:p-8">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F0E9DD] font-serif text-2xl text-[#8C6D4B]">
-                  {(profile.full_name || "M").charAt(0).toUpperCase()}
+              <div className="relative h-full p-7 sm:p-10 flex flex-col justify-between text-white">
+                <div>
+                  <p className="text-[10px] font-semibold tracking-[0.3em] uppercase text-white/85">
+                    MUSKCRAVE · PANIPAT
+                  </p>
+                  <h2 className="mt-3 font-serif text-3xl sm:text-4xl leading-tight">
+                    The Art of
+                    <br />
+                    Textiles
+                  </h2>
                 </div>
 
-                <h2 className="mt-5 font-serif text-2xl">
-                  {profile.full_name || "MuskCrave Customer"}
-                </h2>
-
-                <p className="mt-2 text-sm text-[#817568]">
-                  +91 {profile.phone.replace(/^\+91/, "")}
+                <p className="text-xs sm:text-sm text-white/90 max-w-xs leading-relaxed">
+                  Handcrafted comfort, woven for everyday living. Access your
+                  orders, saved addresses, and Panipat dispatch updates.
                 </p>
+              </div>
+            </div>
 
-                <div className="mt-7 border-t border-[#DED2C1] pt-6">
+            {/* RIGHT SIDE: SMOOTH TABBED LOGIN CARD */}
+            <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 flex flex-col justify-center bg-[#FCFBF9]">
+              <div className="max-w-sm mx-auto w-full space-y-6">
+                <div className="text-center space-y-1.5">
+                  <p className="font-serif text-2xl tracking-[0.14em] text-[#1C1B18]">
+                    MuskCrave
+                  </p>
+                  <h1 className="text-sm font-bold tracking-[0.22em] uppercase text-[#1C1B18] pt-1">
+                    Welcome to MuskCrave
+                  </h1>
+                  <p className="text-xs text-stone-500">
+                    Sign in to view orders, track shipping, and access saved
+                    addresses.
+                  </p>
+                </div>
+
+                {/* Smooth Mode Switcher Tabs */}
+                <div className="grid grid-cols-2 border-b border-stone-200">
                   <button
-                    onClick={handleLogout}
-                    className="w-full border border-[#42382E] px-5 py-3 text-xs tracking-[0.18em] transition hover:bg-[#42382E] hover:text-white"
+                    type="button"
+                    onClick={() => {
+                      setAuthTab("mobile");
+                      setError("");
+                      setSuccessMsg("");
+                    }}
+                    className={`pb-3 text-xs font-bold tracking-[0.14em] uppercase transition-all border-b-2 ${
+                      authTab === "mobile"
+                        ? "border-[#1C1B18] text-[#1C1B18]"
+                        : "border-transparent text-stone-400 hover:text-stone-700"
+                    }`}
                   >
-                    LOG OUT
+                    Mobile Login
                   </button>
-                </div>
-              </div>
-
-              <div className="border border-[#DED2C1] bg-[#FFFCF7] p-7">
-                <p className="text-[10px] tracking-[0.25em] text-[#8C6D4B]">
-                  YOUR ACCOUNT
-                </p>
-
-                <h3 className="mt-3 font-serif text-2xl">
-                  My Orders
-                </h3>
-
-                {ordersLoading ? (
-                  <p className="mt-3 text-sm text-[#817568]">
-                    Loading your orders...
-                  </p>
-                ) : myOrders.length === 0 ? (
-                  <p className="mt-3 text-sm leading-6 text-[#817568]">
-                    You have not placed any orders yet.
-                  </p>
-                ) : (
-                  <div className="mt-5 space-y-4">
-                    {myOrders.map((order) => {
-                      const existingRequest = returnRequests.find(
-                        (request) =>
-                          Number(request.order_id) === Number(order.id)
-                      );
-
-                      const deliveredAt = order.delivered_at
-                        ? new Date(order.delivered_at).getTime()
-                        : null;
-
-                      const now = Date.now();
-
-                      const returnEligible =
-                        order.status === "Delivered" &&
-                        deliveredAt !== null &&
-                        now >= deliveredAt &&
-                        now - deliveredAt <= 7 * 24 * 60 * 60 * 1000;
-
-                      const returnExpired =
-                        order.status === "Delivered" &&
-                        deliveredAt !== null &&
-                        now - deliveredAt > 7 * 24 * 60 * 60 * 1000;
-
-                      return (
-                        <div
-                          key={order.id}
-                          className="border-t border-[#DED2C1] pt-4"
-                        >
-                          <p className="text-sm font-medium">
-                            {order.order_reference || `Order #${order.id}`}
-                          </p>
-
-                          <p className="mt-1 text-xs text-[#817568]">
-                            {new Date(order.created_at).toLocaleDateString("en-IN")}
-                          </p>
-
-                          <div className="mt-2 flex items-center justify-between text-sm">
-                            <span>{order.status}</span>
-                            <span>
-                              ₹{Number(order.total).toLocaleString("en-IN")}
-                            </span>
-                          </div>
-
-                          {existingRequest ? (
-                            <div className="mt-3 border border-[#DED2C1] bg-[#F5F0E7] p-3">
-                              <p className="text-xs font-medium">
-                                Return Request: {existingRequest.status}
-                              </p>
-                              <p className="mt-1 text-xs text-[#817568]">
-                                Reason: {existingRequest.reason}
-                              </p>
-                            </div>
-                          ) : returnEligible ? (
-                            <div className="mt-3 space-y-2">
-                              <label className="block text-xs text-[#817568]">
-                                Return reason
-                              </label>
-
-                              <textarea
-                                value={returnReasons[String(order.id)] || ""}
-                                onChange={(e) =>
-                                  setReturnReasons((current) => ({
-                                    ...current,
-                                    [String(order.id)]: e.target.value,
-                                  }))
-                                }
-                                rows={3}
-                                maxLength={500}
-                                placeholder="Please tell us why you want to return this order..."
-                                className="w-full resize-none border border-[#DED2C1] bg-[#FFFCF7] px-3 py-2 text-sm outline-none focus:border-[#8C6D4B]"
-                              />
-
-                              <button
-                                type="button"
-                                onClick={() => handleReturnRequest(order)}
-                                disabled={returnSubmittingId === String(order.id)}
-                                className="w-full bg-[#42382E] px-4 py-3 text-xs tracking-[0.15em] text-white transition hover:bg-[#66513B] disabled:opacity-50"
-                              >
-                                {returnSubmittingId === String(order.id)
-                                  ? "SUBMITTING..."
-                                  : "REQUEST RETURN"}
-                              </button>
-                            </div>
-                          ) : returnExpired ? (
-                            <p className="mt-3 text-xs text-[#817568]">
-                              The 7-day return window has expired.
-                            </p>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="border border-[#DED2C1] bg-[#FFFCF7] p-7 sm:p-10">
-              <p className="text-[10px] tracking-[0.25em] text-[#8C6D4B]">
-                ACCOUNT INFORMATION
-              </p>
-
-              <h2 className="mt-3 font-serif text-3xl">
-                Personal Details
-              </h2>
-
-              <p className="mt-2 text-sm text-[#817568]">
-                Keep your contact information up to date.
-              </p>
-
-              <form
-                onSubmit={handleProfileUpdate}
-                className="mt-8 space-y-6"
-              >
-                <div>
-                  <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
-                    FULL NAME
-                  </label>
-
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full border border-[#DED2C1] bg-[#FFFCF7] px-4 py-3.5 text-sm outline-none transition focus:border-[#8C6D4B]"
-                    placeholder="Enter your full name"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
-                    MOBILE NUMBER
-                  </label>
-
-                  <input
-                    type="tel"
-                    value={profile.phone}
-                    disabled
-                    className="w-full border border-[#DED2C1] bg-[#F5F0E7] px-4 py-3.5 text-sm text-[#817568] outline-none"
-                  />
-
-                  <p className="mt-2 text-xs text-[#9A8D7E]">
-                    Mobile number cannot be changed from this page.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full bg-[#42382E] px-5 py-4 text-xs tracking-[0.2em] text-white transition hover:bg-[#66513B] disabled:opacity-50"
-                >
-                  {submitting ? "SAVING..." : "SAVE CHANGES"}
-                </button>
-              </form>
-            </div>
-          </div>
-        ) : (
-          <div className="mx-auto max-w-md border border-[#DED2C1] bg-[#FFFCF7] p-7 shadow-sm sm:p-10">
-            <div className="flex justify-center border-b border-[#DED2C1] pb-6">
-              <button
-                onClick={() => {
-                  resetMessages();
-                  setMode("login");
-                }}
-                className={`whitespace-nowrap px-3 pb-3 text-xs tracking-[0.12em] sm:px-6 sm:tracking-[0.16em] ${
-                  mode === "login"
-                    ? "border-b-2 border-[#8C6D4B] text-[#42382E]"
-                    : "text-[#9A8D7E]"
-                }`}
-              >
-                SIGN IN
-              </button>
-
-              <button
-                onClick={() => {
-                  resetMessages();
-                  setMode("signup");
-                }}
-                className={`whitespace-nowrap px-3 pb-3 text-xs tracking-[0.12em] sm:px-6 sm:tracking-[0.16em] ${
-                  mode === "signup"
-                    ? "border-b-2 border-[#8C6D4B] text-[#42382E]"
-                    : "text-[#9A8D7E]"
-                }`}
-              >
-                CREATE ACCOUNT
-              </button>
-            </div>
-
-            <h2 className="mt-8 text-center font-serif text-3xl">
-              {mode === "signup" ? "Join MuskCrave" : "Welcome Back"}
-            </h2>
-
-            <p className="mt-3 text-center text-sm text-[#817568]">
-              {mode === "signup"
-                ? "Create your account using your mobile number."
-                : "Sign in using your registered mobile number."}
-            </p>
-
-            <form
-              onSubmit={mode === "signup" ? handleSignup : handleLogin}
-              className="mt-8 space-y-5"
-            >
-              {mode === "signup" && (
-                <div>
-                  <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
-                    FULL NAME
-                  </label>
-
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Enter your full name"
-                    className="w-full border border-[#DED2C1] bg-white px-4 py-3.5 text-sm outline-none transition focus:border-[#8C6D4B]"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
-                  MOBILE NUMBER
-                </label>
-
-                <div className="flex border border-[#DED2C1] bg-white focus-within:border-[#8C6D4B]">
-                  <span className="flex items-center border-r border-[#DED2C1] px-4 text-sm text-[#817568]">
-                    +91
-                  </span>
-
-                  <input
-                    type="tel"
-                    required
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e) =>
-                      setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
-                    }
-                    placeholder="10-digit mobile number"
-                    className="min-w-0 flex-1 px-4 py-3.5 text-sm outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-[10px] tracking-[0.18em] text-[#8C6D4B]">
-                  PASSWORD
-                </label>
-
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="w-full border border-[#DED2C1] bg-white px-4 py-3.5 pr-16 text-sm outline-none transition focus:border-[#8C6D4B]"
-                  />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] tracking-wider text-[#8C6D4B]"
+                    onClick={() => {
+                      setAuthTab("email");
+                      setError("");
+                      setSuccessMsg("");
+                    }}
+                    className={`pb-3 text-xs font-bold tracking-[0.14em] uppercase transition-all border-b-2 ${
+                      authTab === "email"
+                        ? "border-[#1C1B18] text-[#1C1B18]"
+                        : "border-transparent text-stone-400 hover:text-stone-700"
+                    }`}
                   >
-                    {showPassword ? "HIDE" : "SHOW"}
+                    Email &amp; Password
                   </button>
+                </div>
+
+                {/* TAB 1: INSTANT MOBILE NUMBER LOGIN (NO OTP) */}
+                {authTab === "mobile" && (
+                  <form
+                    onSubmit={handleMobileLogin}
+                    className="space-y-4 transition-all duration-300"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-[#1C1B18]">
+                          Enter Mobile Number*
+                        </label>
+                        <span className="text-[10px] font-semibold bg-[#E8F5EC] text-[#1C6E32] px-2 py-0.5 rounded-full">
+                          Instant Access · No OTP
+                        </span>
+                      </div>
+
+                      <div className="flex items-center rounded-full border border-stone-300 focus-within:border-[#1C1B18] bg-white px-4 py-3 transition">
+                        <span className="text-xs font-bold text-[#1C1B18] pr-3 border-r border-stone-200">
+                          🇮🇳 +91
+                        </span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          value={mobileInput}
+                          onChange={(e) => {
+                            setMobileInput(e.target.value.replace(/\D/g, ""));
+                            setError("");
+                          }}
+                          placeholder="10-digit mobile number"
+                          className="flex-1 pl-3 text-sm outline-none bg-transparent"
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] text-stone-500">
+                        Use the mobile number entered during checkout to load
+                        your orders automatically.
+                      </p>
+                    </div>
+
+                    {error && (
+                      <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700">
+                        {error}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full rounded-full bg-[#1C1B18] hover:bg-stone-800 py-3.5 text-xs font-bold tracking-[0.18em] uppercase text-white transition-all duration-300 disabled:opacity-50"
+                    >
+                      {loading ? "Loading Account..." : "Continue to My Account"}
+                    </button>
+                  </form>
+                )}
+
+                {/* TAB 2: EMAIL & PASSWORD (SUPABASE AUTH) */}
+                {authTab === "email" && (
+                  <form
+                    onSubmit={handleEmailAuth}
+                    className="space-y-3.5 transition-all duration-300"
+                  >
+                    {isSignUp && (
+                      <div>
+                        <label className="block text-xs font-bold text-[#1C1B18] mb-1">
+                          Full Name
+                        </label>
+                        <input
+                          type="text"
+                          value={fullNameInput}
+                          onChange={(e) => setFullNameInput(e.target.value)}
+                          placeholder="Enter your full name"
+                          className="w-full rounded-full border border-stone-300 focus:border-[#1C1B18] bg-white px-4 py-2.5 text-sm outline-none transition"
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1B18] mb-1">
+                        Email Address*
+                      </label>
+                      <input
+                        type="email"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                        placeholder="Enter your email"
+                        className="w-full rounded-full border border-stone-300 focus:border-[#1C1B18] bg-white px-4 py-2.5 text-sm outline-none transition"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1C1B18] mb-1">
+                        Password*
+                      </label>
+                      <input
+                        type="password"
+                        value={passwordInput}
+                        onChange={(e) => setPasswordInput(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        className="w-full rounded-full border border-stone-300 focus:border-[#1C1B18] bg-white px-4 py-2.5 text-sm outline-none transition"
+                      />
+                    </div>
+
+                    {error && (
+                      <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700">
+                        {error}
+                      </p>
+                    )}
+
+                    {successMsg && (
+                      <p className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs text-emerald-800">
+                        {successMsg}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full rounded-full bg-[#1C1B18] hover:bg-stone-800 py-3.5 text-xs font-bold tracking-[0.18em] uppercase text-white transition-all duration-300 disabled:opacity-50"
+                    >
+                      {loading
+                        ? "Please wait..."
+                        : isSignUp
+                        ? "Create Account"
+                        : "Sign In"}
+                    </button>
+
+                    <p className="text-center text-xs text-stone-500 pt-1">
+                      {isSignUp
+                        ? "Already have an account?"
+                        : "New to MuskCrave?"}{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSignUp(!isSignUp);
+                          setError("");
+                          setSuccessMsg("");
+                        }}
+                        className="font-bold text-[#1C1B18] underline"
+                      >
+                        {isSignUp ? "Sign In" : "Create Account"}
+                      </button>
+                    </p>
+                  </form>
+                )}
+
+                {/* Bottom Trust Footer */}
+                <div className="pt-3 border-t border-stone-200/80 flex flex-wrap items-center justify-center gap-4 text-[11px] text-stone-500">
+                  <span>✓ Direct Panipat Loom Craft</span>
+                  <span>✓ Easy 7-Day Returns</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // =========================================================================
+  // VIEW 2: MY ACCOUNT DASHBOARD (ORDER HISTORY + LIVE TRACKING + ADDRESS)
+  // =========================================================================
+  const latestSavedOrder = orders[0];
+
+  return (
+    <main className="min-h-screen bg-[#FAF8F5] text-[#1C1B18]">
+      <Header />
+
+      <section className="mx-auto max-w-6xl px-4 sm:px-8 py-8 lg:py-12">
+        {/* Top Dashboard Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E5E0D6]">
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.28em] uppercase text-[#a17a43]">
+              MUSKCRAVE MEMBER
+            </p>
+            <h1 className="mt-1 font-serif text-3xl sm:text-4xl text-[#1C1B18]">
+              My Account
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2 bg-white border border-[#E5E0D6] p-1 rounded-full self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setActiveAccountTab("orders")}
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition ${
+                activeAccountTab === "orders"
+                  ? "bg-[#1C1B18] text-white"
+                  : "text-stone-600 hover:text-black"
+              }`}
+            >
+              Order History ({orders.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveAccountTab("address")}
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition ${
+                activeAccountTab === "address"
+                  ? "bg-[#1C1B18] text-white"
+                  : "text-stone-600 hover:text-black"
+              }`}
+            >
+              Saved Address
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT COLUMN: MEMBER PROFILE CARD */}
+          <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+            <div className="rounded-2xl border border-[#E5E0D6] bg-white p-6 space-y-4">
+              <div>
+                <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-stone-400">
+                  WELCOME BACK
+                </p>
+                <h2 className="mt-1 font-serif text-2xl text-[#1C1B18]">
+                  {loggedInUser.name}
+                </h2>
+                <div className="mt-2 space-y-1 text-xs text-stone-600">
+                  {loggedInUser.mobile && (
+                    <p>Mobile: +91 {loggedInUser.mobile}</p>
+                  )}
+                  {loggedInUser.email && <p>Email: {loggedInUser.email}</p>}
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full bg-[#42382E] px-5 py-4 text-xs tracking-[0.2em] text-white transition hover:bg-[#66513B] disabled:opacity-50"
-              >
-                {submitting
-                  ? "PLEASE WAIT..."
-                  : mode === "signup"
-                  ? "CREATE MY ACCOUNT"
-                  : "SIGN IN"}
-              </button>
-            </form>
+              {latestSavedOrder && (
+                <div className="pt-4 border-t border-stone-100 space-y-1.5 text-xs">
+                  <p className="text-[10px] font-bold tracking-[0.18em] uppercase text-stone-400">
+                    SAVED DELIVERY ADDRESS
+                  </p>
+                  <p className="text-stone-700 leading-relaxed">
+                    {[
+                      latestSavedOrder.address ||
+                        latestSavedOrder.customer_address,
+                      latestSavedOrder.city || latestSavedOrder.customer_city,
+                      latestSavedOrder.state || latestSavedOrder.customer_state,
+                      latestSavedOrder.pin || latestSavedOrder.pincode,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                </div>
+              )}
 
-            <p className="mt-6 text-center text-xs leading-6 text-[#9A8D7E]">
-              By continuing, you agree to use your own mobile number
-              and keep your password private.
-            </p>
+              <div className="pt-3 border-t border-stone-100 flex items-center justify-between">
+                <Link
+                  href="/bedsheet"
+                  className="text-xs font-bold text-[#1C1B18] underline"
+                >
+                  Explore Store →
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="text-xs font-semibold text-red-600 hover:underline"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E5E0D6] bg-[#F5F1EA] p-4 text-xs text-stone-700">
+              <p className="font-bold text-[#1C1B18]">Panipat Direct Craft</p>
+              <p className="mt-1 text-[11px] text-stone-600 leading-relaxed">
+                Need help with an order? Reach out on WhatsApp or our Contact
+                page with your Order ID.
+              </p>
+            </div>
+          </aside>
+
+          {/* RIGHT COLUMN: RECENT ORDERS OR ADDRESS DETAILS */}
+          <div className="lg:col-span-8 space-y-5">
+            {activeAccountTab === "orders" ? (
+              orders.length === 0 ? (
+                <div className="rounded-2xl border border-[#E5E0D6] bg-white p-12 text-center space-y-4">
+                  <p className="font-serif text-2xl text-[#1C1B18]">
+                    No Orders Found Yet
+                  </p>
+                  <p className="text-xs text-stone-500 max-w-md mx-auto">
+                    We couldn&apos;t find any previous orders linked to this
+                    account. Explore our latest handloom bedsheets and AC
+                    comforter sets.
+                  </p>
+                  <Link
+                    href="/bedsheet"
+                    className="inline-block rounded-full bg-[#1C1B18] px-7 py-3 text-xs font-bold tracking-[0.18em] uppercase text-white hover:bg-stone-800 transition"
+                  >
+                    Shop Collection
+                  </Link>
+                </div>
+              ) : (
+                orders.map((order) => {
+                  const displayOrderId = order.order_id || order.id;
+                  const orderDate = order.created_at
+                    ? new Date(order.created_at).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "Recent Order";
+                  const stepIdx = getOrderStepIndex(order.status);
+                  const steps = [
+                    "Order Confirmed",
+                    "Packed (Panipat)",
+                    "Dispatched",
+                    "Delivered",
+                  ];
+
+                  return (
+                    <div
+                      key={String(displayOrderId)}
+                      className="rounded-2xl border border-[#E5E0D6] bg-white p-5 sm:p-6 space-y-5 shadow-2xs"
+                    >
+                      {/* Order Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-bold text-sm text-[#1C1B18]">
+                            Order #{displayOrderId}
+                          </span>
+                          <span className="text-stone-400">•</span>
+                          <span className="text-stone-500">{orderDate}</span>
+                          {order.total !== undefined && (
+                            <>
+                              <span className="text-stone-400">•</span>
+                              <span className="font-bold text-[#1C1B18]">
+                                ₹{Number(order.total).toLocaleString("en-IN")}
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        <span className="rounded-full bg-[#E8F5EC] text-[#1C6E32] text-[11px] font-bold px-3 py-0.5">
+                          {order.status || order.payment_method || "Confirmed"}
+                        </span>
+                      </div>
+
+                      {/* Order Items Preview (if items array exists) */}
+                      {Array.isArray(order.items) && order.items.length > 0 && (
+                        <div className="space-y-3">
+                          {order.items.map((item: any, i: number) => (
+                            <div key={i} className="flex items-center gap-3.5">
+                              <img
+                                src={
+                                  item.image ||
+                                  item.product?.image ||
+                                  "/MuskCrave-luxury-bedroom-hero.webp"
+                                }
+                                alt={item.name || item.product?.name || "Item"}
+                                className="w-14 h-14 rounded-xl object-cover bg-[#EFECE6] shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-[#1C1B18] line-clamp-1">
+                                  {item.name || item.product?.name}
+                                </p>
+                                <p className="text-xs text-stone-500">
+                                  {item.selectedSet?.name ||
+                                    item.set_name ||
+                                    "Standard"}{" "}
+                                  · Qty: {item.quantity || 1}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* 4-Step Visual Progress Tracker */}
+                      <div className="pt-2">
+                        <div className="grid grid-cols-4 gap-1 text-center">
+                          {steps.map((label, idx) => {
+                            const done = idx <= stepIdx;
+                            return (
+                              <div
+                                key={label}
+                                className="flex flex-col items-center gap-1.5"
+                              >
+                                <span
+                                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                    done
+                                      ? "bg-[#245C36] text-white"
+                                      : "border border-stone-300 bg-white text-stone-400"
+                                  }`}
+                                >
+                                  {done ? "✓" : idx + 1}
+                                </span>
+                                <span
+                                  className={`text-[10px] sm:text-[11px] leading-tight ${
+                                    done
+                                      ? "font-semibold text-[#1C1B18]"
+                                      : "text-stone-400"
+                                  }`}
+                                >
+                                  {label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Bottom Actions */}
+                      <div className="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <Link
+                          href={`/order-success?orderId=${displayOrderId}`}
+                          className="rounded-full border border-[#1C1B18] px-4 py-1.5 font-semibold text-[#1C1B18] hover:bg-[#1C1B18] hover:text-white transition"
+                        >
+                          View Receipt
+                        </Link>
+                        <Link
+                          href="/contact"
+                          className="text-stone-500 hover:text-black underline"
+                        >
+                          Need Help?
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })
+              )
+            ) : (
+              /* SAVED ADDRESS TAB */
+              <div className="rounded-2xl border border-[#E5E0D6] bg-white p-6 space-y-4">
+                <h3 className="text-base font-bold text-[#1C1B18]">
+                  Saved Delivery Address
+                </h3>
+                {latestSavedOrder ? (
+                  <div className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-1.5 text-xs">
+                    <p className="font-bold text-sm text-[#1C1B18]">
+                      {loggedInUser.name}
+                    </p>
+                    <p className="text-stone-700 leading-relaxed">
+                      {[
+                        latestSavedOrder.address ||
+                          latestSavedOrder.customer_address,
+                        latestSavedOrder.city || latestSavedOrder.customer_city,
+                        latestSavedOrder.state ||
+                          latestSavedOrder.customer_state,
+                        latestSavedOrder.pin || latestSavedOrder.pincode,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                    {loggedInUser.mobile && (
+                      <p className="text-stone-500 pt-1">
+                        Phone: +91 {loggedInUser.mobile}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-stone-500">
+                    Your delivery address will automatically appear here after
+                    your first checkout.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </section>
-
-      <footer className="border-t border-[#DED2C1] px-5 py-6 text-center">
-        <p className="text-[10px] tracking-[0.2em] text-[#9A8D7E]">
-          MUSKCRAVE · THE ART OF TEXTILES
-        </p>
-      </footer>
     </main>
   );
 }
