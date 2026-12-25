@@ -235,6 +235,35 @@ export default function CheckoutPage() {
         paymentMethod
       );
 
+      // Telegram alert bhejein (order success hone ke baad)
+      const itemsSummary = cartItems
+        .map(
+          (item) =>
+            `${item.product.name}${
+              item.selectedSet ? ` (${item.selectedSet.name})` : ""
+            } x${item.quantity}`
+        )
+        .join(", ");
+
+      const fullAddressText = `${combinedAddress}, ${city.trim()}, ${stateName.trim()} - ${pin.trim()}`;
+
+      try {
+        await fetch("/api/notify-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: orderId,
+            customerName: fullName.trim(),
+            phone: mobile,
+            totalAmount: finalTotal.toLocaleString("en-IN"),
+            itemsSummary: `${itemsSummary} [${paymentMethod}]`,
+            address: fullAddressText,
+          }),
+        });
+      } catch (notifyErr) {
+        console.error("Telegram notification failed:", notifyErr);
+      }
+
       clearCart();
       router.push(`/order-success?orderId=${orderId}`);
     } catch (err) {
