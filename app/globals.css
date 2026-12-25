@@ -170,9 +170,63 @@ body {
   animation: marquee 32s linear infinite;
 }
 
+/* Header announcement bar */
+.announcement-track {
+  display: flex;
+  width: max-content;
+  animation: announcement-scroll 20s linear infinite;
+}
+
+.announcement-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.announcement-group > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 45px;
+  padding: 0 22px;
+  white-space: nowrap;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+}
+
+.announcement-star {
+  color: #c6a36b;
+  font-size: 13px;
+}
+
+.announcement-bar:hover .announcement-track {
+  animation-play-state: paused;
+}
+
+@keyframes announcement-scroll {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .announcement-group > span {
+    gap: 25px;
+    padding: 0 12px;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .announcement-track {
+    animation: none;
   }
 
   *,
