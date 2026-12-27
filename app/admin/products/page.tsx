@@ -67,6 +67,36 @@ const getSetOptions = (category: Category): FormSetOption[] => {
     ];
   }
 
+  if (category === "duvet-cover") {
+    return [
+      { id: "only-duvet-cover", name: "Only Duvet Cover", mrp: "", price: "" },
+      {
+        id: "4pc-set",
+        name: "4 Pc Set - Duvet Cover + Bedsheet + 2 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "4pc-elastic",
+        name: "4 Pc Elastic Set - Duvet Cover + Fitted Bedsheet + 2 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "6pc-set",
+        name: "6 Pc Set - Duvet Cover + Bedsheet + 4 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+      {
+        id: "6pc-complete",
+        name: "6 Pc Complete Set - Duvet Cover + Fitted Bedsheet + 4 Pillow Covers",
+        mrp: "",
+        price: "",
+      },
+    ];
+  }
+
   if (category === "comforter") {
     return [
       { id: "only-comforter", name: "Only Comforter", mrp: "", price: "" },
@@ -439,8 +469,9 @@ export default function AdminProductsPage() {
       form.category === "comforter" ||
       form.category === "ac-comforter-set";
 
-    // Optional style options for Bedsheet (Normal / Fitted / Single)
-    const isBedsheetCategory = form.category === "bedsheet";
+    // Optional style options for Bedsheet & Duvet Cover
+    const isOptionalCategory =
+      form.category === "bedsheet" || form.category === "duvet-cover";
 
     if (requiresMandatorySets) {
       if (form.setOptions.length !== getSetOptions(form.category).length) {
@@ -479,16 +510,22 @@ export default function AdminProductsPage() {
       }
     }
 
-    // Validate only the Bedsheet styles where user actually entered a price/MRP
-    if (isBedsheetCategory) {
+    // Validate only the Bedsheet / Duvet Cover options where user actually entered a price/MRP
+    if (isOptionalCategory) {
       for (const option of form.setOptions) {
         const hasMrp = option.mrp.trim() !== "";
         const hasPrice = option.price.trim() !== "";
 
         if (!hasMrp && !hasPrice) continue; // Optional: skipped
 
-        if (!hasPrice || !Number.isFinite(Number(option.price)) || Number(option.price) <= 0) {
-          setMessage(`"${option.name}" style ki valid Selling Price enter karo (ya khali chhodo).`);
+        if (
+          !hasPrice ||
+          !Number.isFinite(Number(option.price)) ||
+          Number(option.price) <= 0
+        ) {
+          setMessage(
+            `"${option.name}" ki valid Selling Price enter karo (ya khali chhodo).`
+          );
           return;
         }
 
@@ -496,11 +533,13 @@ export default function AdminProductsPage() {
           const optMrp = Number(option.mrp);
           const optPrice = Number(option.price);
           if (!Number.isFinite(optMrp) || optMrp <= 0) {
-            setMessage(`"${option.name}" style ka valid MRP enter karo.`);
+            setMessage(`"${option.name}" ka valid MRP enter karo.`);
             return;
           }
           if (optMrp < optPrice) {
-            setMessage(`"${option.name}" style ka MRP Selling Price se kam nahi ho sakta.`);
+            setMessage(
+              `"${option.name}" ka MRP Selling Price se kam nahi ho sakta.`
+            );
             return;
           }
         }
@@ -531,10 +570,12 @@ export default function AdminProductsPage() {
           mrp: Number(option.mrp),
           price: Number(option.price),
         }));
-      } else if (isBedsheetCategory) {
-        // Save only those styles where Selling Price > 0 was entered
+      } else if (isOptionalCategory) {
+        // Save only those options where Selling Price > 0 was entered
         setOptions = form.setOptions
-          .filter((option) => option.price.trim() !== "" && Number(option.price) > 0)
+          .filter(
+            (option) => option.price.trim() !== "" && Number(option.price) > 0
+          )
           .map((option) => ({
             id: option.id,
             name: option.name,
@@ -569,9 +610,7 @@ export default function AdminProductsPage() {
 
         error = result.error;
       } else {
-        const result = await supabase
-          .from("products")
-          .insert(productData);
+        const result = await supabase.from("products").insert(productData);
 
         error = result.error;
       }
@@ -653,7 +692,8 @@ export default function AdminProductsPage() {
     router.replace("/admin/login");
   }
 
-  const isOptionalVariants = form.category === "bedsheet";
+  const isOptionalVariants =
+    form.category === "bedsheet" || form.category === "duvet-cover";
 
   return (
     <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
@@ -828,7 +868,7 @@ export default function AdminProductsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-serif text-xl">
                       {isOptionalVariants
-                        ? "Bedsheet Style Options & Individual Prices (Optional)"
+                        ? `${form.category === "duvet-cover" ? "Duvet Cover" : "Bedsheet"} Style Options & Individual Prices (Optional)`
                         : "Set Options & Individual Prices"}
                     </h4>
                     {isOptionalVariants && (
@@ -840,7 +880,7 @@ export default function AdminProductsPage() {
 
                   <p className="mb-4 mt-1 text-xs text-[#817970]">
                     {isOptionalVariants
-                      ? "Agar is bedsheet mein Normal, Fitted ya Single ke alag rates hain toh unke MRP aur Selling Price bhar dein. Jin styles ko khali chhodenge woh product page par nahi dikhenge."
+                      ? "Agar is product mein alag sets/styles ke alag rates hain toh unke MRP aur Selling Price bhar dein. Jin options ko khali chhodenge woh product page par nahi dikhenge."
                       : "Har set ka MRP aur discounted selling price alag enter karo. Product page par MRP cut hokar selling price dikhegi."}
                   </p>
 
@@ -867,14 +907,17 @@ export default function AdminProductsPage() {
                             onChange={(e) =>
                               updateSetOption(index, "mrp", e.target.value)
                             }
-                            placeholder={isOptionalVariants ? "Optional" : "Enter MRP"}
+                            placeholder={
+                              isOptionalVariants ? "Optional" : "Enter MRP"
+                            }
                             className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
                           />
                         </div>
 
                         <div>
                           <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
-                            SELLING PRICE (₹) {isOptionalVariants ? "(Optional)" : ""}
+                            SELLING PRICE (₹){" "}
+                            {isOptionalVariants ? "(Optional)" : ""}
                           </label>
                           <input
                             type="number"
@@ -885,7 +928,9 @@ export default function AdminProductsPage() {
                             onChange={(e) =>
                               updateSetOption(index, "price", e.target.value)
                             }
-                            placeholder={isOptionalVariants ? "Optional" : "Enter price"}
+                            placeholder={
+                              isOptionalVariants ? "Optional" : "Enter price"
+                            }
                             className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
                           />
                         </div>
@@ -987,8 +1032,8 @@ export default function AdminProductsPage() {
                   ))}
                 </div>
                 <p className="mt-2 text-[11px] text-[#8a8178]">
-                  Nayi photos select karne par woh existing photos ke saath
-                  add hongi.
+                  Nayi photos select karne par woh existing photos ke saath add
+                  hongi.
                 </p>
               </div>
             )}
