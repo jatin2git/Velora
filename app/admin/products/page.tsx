@@ -176,6 +176,7 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [existingImages, setExistingImages] = useState<string[]>([]);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -299,12 +300,41 @@ export default function AdminProductsPage() {
     }));
   }
 
+  function moveExistingImage(index: number, direction: -1 | 1) {
+    setExistingImages((prev) => {
+      const next = [...prev];
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= next.length) return prev;
+      [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+      return next;
+    });
+  }
+
+  function removeExistingImage(index: number) {
+    setExistingImages((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function moveSelectedFile(index: number, direction: -1 | 1) {
+    setSelectedFiles((prev) => {
+      const next = [...prev];
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= next.length) return prev;
+      [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+      return next;
+    });
+  }
+
+  function removeSelectedFile(index: number) {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  }
+
   function resetForm() {
     setForm({
       ...emptyForm,
       setOptions: getSetOptions("bedsheet"),
     });
     setSelectedFiles([]);
+    setExistingImages([]);
     setEditingProduct(null);
 
     const fileInput = document.getElementById(
@@ -363,6 +393,13 @@ export default function AdminProductsPage() {
     });
 
     setSelectedFiles([]);
+    setExistingImages(
+      product.images?.length
+        ? product.images
+        : product.image
+          ? [product.image]
+          : []
+    );
     setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -476,14 +513,12 @@ export default function AdminProductsPage() {
       return;
     }
 
-    // All set options across categories are OPTIONAL
     const isOptionalCategory =
       form.category === "bedsheet" ||
       form.category === "duvet-cover" ||
       form.category === "comforter" ||
       form.category === "ac-comforter-set";
 
-    // Validate only the options where user actually entered a price/MRP
     if (isOptionalCategory) {
       for (const option of form.setOptions) {
         const hasMrp = option.mrp.trim() !== "";
@@ -519,7 +554,6 @@ export default function AdminProductsPage() {
       }
     }
 
-    // Validate optional Duvet Cover add-on price if entered
     const hasDuvetMrp = form.duvetCoverMrp.trim() !== "";
     const hasDuvetPrice = form.duvetCoverPrice.trim() !== "";
     if (hasDuvetMrp || hasDuvetPrice) {
@@ -547,15 +581,6 @@ export default function AdminProductsPage() {
 
     try {
       const uploadedUrls = await uploadImages();
-
-      const existingImages = editingProduct
-        ? editingProduct.images?.length
-          ? editingProduct.images
-          : editingProduct.image
-            ? [editingProduct.image]
-            : []
-        : [];
-
       const allImages = [...existingImages, ...uploadedUrls];
 
       const setOptions: SetOption[] = isOptionalCategory
@@ -684,12 +709,6 @@ export default function AdminProductsPage() {
     await supabase.auth.signOut();
     router.replace("/admin/login");
   }
-
-  const isOptionalVariants =
-    form.category === "bedsheet" ||
-    form.category === "duvet-cover" ||
-    form.category === "comforter" ||
-    form.category === "ac-comforter-set";
 
   const categoryLabel =
     form.category === "duvet-cover"
@@ -1057,37 +1076,110 @@ export default function AdminProductsPage() {
               </div>
             </div>
 
-            {editingProduct && (
-              <div>
-                <p className="mb-3 text-xs tracking-wider">
-                  CURRENT PRODUCT PHOTOS
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {(editingProduct.images?.length
-                    ? editingProduct.images
-                    : editingProduct.image
-                      ? [editingProduct.image]
-                      : []
-                  ).map((url, index) => (
-                    <img
-                      key={index}
-                      src={url}
-                      alt="Product"
-                      className="h-20 w-20 border border-[#dedbd5] object-cover"
-                    />
-                  ))}
-                </div>
-                <p className="mt-2 text-[11px] text-[#8a8178]">
-                  Nayi photos select karne par woh existing photos ke saath add
-                  hongi.
-                </p>
-              </div>
-            )}
+            {(existingImages.length > 0 || selectedFiles.length > 0) && (
+              <div className="space-y-4">
+                {existingImages.length > 0 && (
+                  <div>
+                    <p className="mb-3 text-xs tracking-wider">
+                      PRODUCT PHOTOS (1st PHOTO = MAIN COVER PHOTO)
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {existingImages.map((url, index) => (
+                        <div
+                          key={`${url}-${index}`}
+                          className="relative w-24 border border-[#dedbd5] bg-white p-1"
+                        >
+                          <span className="absolute left-1 top-1 bg-[#24211e] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {index === 0 ? "1st (Main)" : `#${index + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeExistingImage(index)}
+                            className="absolute right-1 top-1 bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                            title="Remove photo"
+                          >
+                            ×
+                          </button>
+                          <img
+                            src={url}
+                            alt={`Photo ${index + 1}`}
+                            className="h-20 w-full object-cover"
+                          />
+                          <div className="mt-1 flex justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={index === 0}
+                              onClick={() => moveExistingImage(index, -1)}
+                              className="flex-1 border border-[#dedbd5] py-0.5 text-[10px] disabled:opacity-30"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              disabled={index === existingImages.length - 1}
+                              onClick={() => moveExistingImage(index, 1)}
+                              className="flex-1 border border-[#dedbd5] py-0.5 text-[10px] disabled:opacity-30"
+                            >
+                              →
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-            {selectedFiles.length > 0 && (
-              <p className="text-xs text-[#716b64]">
-                {selectedFiles.length} new photo(s) selected.
-              </p>
+                {selectedFiles.length > 0 && (
+                  <div>
+                    <p className="mb-3 text-xs tracking-wider text-[#716b64]">
+                      NEW SELECTED PHOTOS (IN ORDER)
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {selectedFiles.map((file, index) => (
+                        <div
+                          key={`${file.name}-${index}`}
+                          className="relative w-24 border border-[#dedbd5] bg-white p-1"
+                        >
+                          <span className="absolute left-1 top-1 bg-[#66594c] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            #{existingImages.length + index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeSelectedFile(index)}
+                            className="absolute right-1 top-1 bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                            title="Remove photo"
+                          >
+                            ×
+                          </button>
+                          <img
+                            src={URL.createObjectURL(file)}
+                            alt={file.name}
+                            className="h-20 w-full object-cover"
+                          />
+                          <div className="mt-1 flex justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={index === 0}
+                              onClick={() => moveSelectedFile(index, -1)}
+                              className="flex-1 border border-[#dedbd5] py-0.5 text-[10px] disabled:opacity-30"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              disabled={index === selectedFiles.length - 1}
+                              onClick={() => moveSelectedFile(index, 1)}
+                              className="flex-1 border border-[#dedbd5] py-0.5 text-[10px] disabled:opacity-30"
+                            >
+                              →
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             <div>
