@@ -34,6 +34,8 @@ type Product = {
   images: string[] | null;
   price: number;
   mrp: number | null;
+  duvet_cover_price?: number | null;
+  duvet_cover_mrp?: number | null;
   fabric: string | null;
   size: string | null;
   color: string | null;
@@ -50,6 +52,8 @@ type ProductForm = {
   hsnCode: string;
   mrp: string;
   price: string;
+  duvetCoverMrp: string;
+  duvetCoverPrice: string;
   fabric: string;
   size: string;
   color: string;
@@ -154,6 +158,8 @@ const emptyForm: ProductForm = {
   hsnCode: "6304",
   mrp: "",
   price: "0",
+  duvetCoverMrp: "",
+  duvetCoverPrice: "",
   fabric: "",
   size: "",
   color: "",
@@ -342,6 +348,12 @@ export default function AdminProductsPage() {
       hsnCode: "6304",
       mrp: product.mrp ? String(product.mrp) : "",
       price: String(product.price ?? 0),
+      duvetCoverMrp: product.duvet_cover_mrp
+        ? String(product.duvet_cover_mrp)
+        : "",
+      duvetCoverPrice: product.duvet_cover_price
+        ? String(product.duvet_cover_price)
+        : "",
       fabric: product.fabric || "",
       size: product.size || "",
       color: product.color || "",
@@ -464,59 +476,20 @@ export default function AdminProductsPage() {
       return;
     }
 
-    // Mandatory set options for Comforter & AC Comforter Set
-    const requiresMandatorySets =
+    // All set options across categories are OPTIONAL
+    const isOptionalCategory =
+      form.category === "bedsheet" ||
+      form.category === "duvet-cover" ||
       form.category === "comforter" ||
       form.category === "ac-comforter-set";
 
-    // Optional style options for Bedsheet & Duvet Cover
-    const isOptionalCategory =
-      form.category === "bedsheet" || form.category === "duvet-cover";
-
-    if (requiresMandatorySets) {
-      if (form.setOptions.length !== getSetOptions(form.category).length) {
-        setMessage("Set options load nahi hue. Category dobara select karo.");
-        return;
-      }
-
-      for (const option of form.setOptions) {
-        const optionMrp = Number(option.mrp);
-        const optionPrice = Number(option.price);
-
-        if (
-          option.mrp.trim() === "" ||
-          !Number.isFinite(optionMrp) ||
-          optionMrp <= 0
-        ) {
-          setMessage(`"${option.name}" ka valid MRP enter karo.`);
-          return;
-        }
-
-        if (
-          option.price.trim() === "" ||
-          !Number.isFinite(optionPrice) ||
-          optionPrice <= 0
-        ) {
-          setMessage(`"${option.name}" ki valid Selling Price enter karo.`);
-          return;
-        }
-
-        if (optionMrp < optionPrice) {
-          setMessage(
-            `"${option.name}" ka MRP Selling Price se kam nahi ho sakta.`
-          );
-          return;
-        }
-      }
-    }
-
-    // Validate only the Bedsheet / Duvet Cover options where user actually entered a price/MRP
+    // Validate only the options where user actually entered a price/MRP
     if (isOptionalCategory) {
       for (const option of form.setOptions) {
         const hasMrp = option.mrp.trim() !== "";
         const hasPrice = option.price.trim() !== "";
 
-        if (!hasMrp && !hasPrice) continue; // Optional: skipped
+        if (!hasMrp && !hasPrice) continue;
 
         if (
           !hasPrice ||
@@ -546,6 +519,30 @@ export default function AdminProductsPage() {
       }
     }
 
+    // Validate optional Duvet Cover add-on price if entered
+    const hasDuvetMrp = form.duvetCoverMrp.trim() !== "";
+    const hasDuvetPrice = form.duvetCoverPrice.trim() !== "";
+    if (hasDuvetMrp || hasDuvetPrice) {
+      if (
+        !hasDuvetPrice ||
+        !Number.isFinite(Number(form.duvetCoverPrice)) ||
+        Number(form.duvetCoverPrice) <= 0
+      ) {
+        setMessage("Duvet Cover add-on ki valid Selling Price enter karo.");
+        return;
+      }
+      if (hasDuvetMrp) {
+        const dMrp = Number(form.duvetCoverMrp);
+        const dPrice = Number(form.duvetCoverPrice);
+        if (!Number.isFinite(dMrp) || dMrp <= 0 || dMrp < dPrice) {
+          setMessage(
+            "Duvet Cover add-on ka MRP Selling Price se kam nahi ho sakta."
+          );
+          return;
+        }
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -561,28 +558,18 @@ export default function AdminProductsPage() {
 
       const allImages = [...existingImages, ...uploadedUrls];
 
-      let setOptions: SetOption[] = [];
-
-      if (requiresMandatorySets) {
-        setOptions = form.setOptions.map((option) => ({
-          id: option.id,
-          name: option.name,
-          mrp: Number(option.mrp),
-          price: Number(option.price),
-        }));
-      } else if (isOptionalCategory) {
-        // Save only those options where Selling Price > 0 was entered
-        setOptions = form.setOptions
-          .filter(
-            (option) => option.price.trim() !== "" && Number(option.price) > 0
-          )
-          .map((option) => ({
-            id: option.id,
-            name: option.name,
-            mrp: option.mrp.trim() !== "" ? Number(option.mrp) : 0,
-            price: Number(option.price),
-          }));
-      }
+      const setOptions: SetOption[] = isOptionalCategory
+        ? form.setOptions
+            .filter(
+              (option) => option.price.trim() !== "" && Number(option.price) > 0
+            )
+            .map((option) => ({
+              id: option.id,
+              name: option.name,
+              mrp: option.mrp.trim() !== "" ? Number(option.mrp) : 0,
+              price: Number(option.price),
+            }))
+        : [];
 
       const productData = {
         name: form.name.trim(),
@@ -590,6 +577,12 @@ export default function AdminProductsPage() {
         hsn_code: "6304",
         mrp,
         price,
+        duvet_cover_mrp:
+          form.duvetCoverMrp.trim() !== "" ? Number(form.duvetCoverMrp) : null,
+        duvet_cover_price:
+          form.duvetCoverPrice.trim() !== ""
+            ? Number(form.duvetCoverPrice)
+            : null,
         fabric: form.fabric.trim(),
         size: form.size.trim(),
         color: form.color.trim(),
@@ -693,7 +686,19 @@ export default function AdminProductsPage() {
   }
 
   const isOptionalVariants =
-    form.category === "bedsheet" || form.category === "duvet-cover";
+    form.category === "bedsheet" ||
+    form.category === "duvet-cover" ||
+    form.category === "comforter" ||
+    form.category === "ac-comforter-set";
+
+  const categoryLabel =
+    form.category === "duvet-cover"
+      ? "Duvet Cover"
+      : form.category === "ac-comforter-set"
+        ? "AC Comforter Set"
+        : form.category === "comforter"
+          ? "Comforter"
+          : "Bedsheet";
 
   return (
     <main className="min-h-screen bg-[#f8f6f2] text-[#24211e]">
@@ -867,21 +872,17 @@ export default function AdminProductsPage() {
                 <div className="border border-[#ded2c1] bg-[#faf7f0] p-4 md:col-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-serif text-xl">
-                      {isOptionalVariants
-                        ? `${form.category === "duvet-cover" ? "Duvet Cover" : "Bedsheet"} Style Options & Individual Prices (Optional)`
-                        : "Set Options & Individual Prices"}
+                      {categoryLabel} Options &amp; Individual Prices (Optional)
                     </h4>
-                    {isOptionalVariants && (
-                      <span className="rounded-full bg-[#e9e2d6] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#4a4238]">
-                        OPTIONAL
-                      </span>
-                    )}
+                    <span className="rounded-full bg-[#e9e2d6] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#4a4238]">
+                      OPTIONAL
+                    </span>
                   </div>
 
                   <p className="mb-4 mt-1 text-xs text-[#817970]">
-                    {isOptionalVariants
-                      ? "Agar is product mein alag sets/styles ke alag rates hain toh unke MRP aur Selling Price bhar dein. Jin options ko khali chhodenge woh product page par nahi dikhenge."
-                      : "Har set ka MRP aur discounted selling price alag enter karo. Product page par MRP cut hokar selling price dikhegi."}
+                    Sirf un options ke MRP aur Selling Price bharein jo aap is
+                    product ke liye dena chahte hain (jaise sirf 4 Pc aur 6 Pc).
+                    Khali chhode gaye options website par nahi dikhenge.
                   </p>
 
                   <div className="space-y-3">
@@ -896,46 +897,91 @@ export default function AdminProductsPage() {
 
                         <div>
                           <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
-                            MRP (₹) {isOptionalVariants ? "(Optional)" : ""}
+                            MRP (₹) (Optional)
                           </label>
                           <input
                             type="number"
                             min="1"
                             step="0.01"
-                            required={!isOptionalVariants}
                             value={option.mrp ?? ""}
                             onChange={(e) =>
                               updateSetOption(index, "mrp", e.target.value)
                             }
-                            placeholder={
-                              isOptionalVariants ? "Optional" : "Enter MRP"
-                            }
+                            placeholder="Optional"
                             className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
                           />
                         </div>
 
                         <div>
                           <label className="mb-1 block text-[10px] tracking-wider text-[#817970]">
-                            SELLING PRICE (₹){" "}
-                            {isOptionalVariants ? "(Optional)" : ""}
+                            SELLING PRICE (₹) (Optional)
                           </label>
                           <input
                             type="number"
                             min="1"
                             step="0.01"
-                            required={!isOptionalVariants}
                             value={option.price ?? ""}
                             onChange={(e) =>
                               updateSetOption(index, "price", e.target.value)
                             }
-                            placeholder={
-                              isOptionalVariants ? "Optional" : "Enter price"
-                            }
+                            placeholder="Optional"
                             className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
                           />
                         </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {(form.category === "ac-comforter-set" ||
+                form.category === "comforter") && (
+                <div className="border border-[#c9dcd9] bg-[#f4f8f7] p-4 md:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-serif text-lg">
+                      Matching Duvet Cover Add-on Price (Optional)
+                    </h4>
+                    <span className="rounded-full bg-[#dceae7] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#264b46]">
+                      OPTIONAL
+                    </span>
+                  </div>
+                  <p className="mb-3 mt-1 text-xs text-[#61706d]">
+                    Agar aap khali chhodenge, toh website par Duvet Cover add-on
+                    offer nahi dikhega.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[10px] tracking-wider text-[#61706d]">
+                        DUVET COVER MRP (₹) (Optional)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.duvetCoverMrp}
+                        onChange={(e) =>
+                          updateField("duvetCoverMrp", e.target.value)
+                        }
+                        placeholder="Example: 999"
+                        className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] tracking-wider text-[#61706d]">
+                        DUVET COVER SELLING PRICE (₹) (Optional)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.duvetCoverPrice}
+                        onChange={(e) =>
+                          updateField("duvetCoverPrice", e.target.value)
+                        }
+                        placeholder="Example: 599"
+                        className="w-full border border-[#dedbd5] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#8a8178]"
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -1197,6 +1243,16 @@ export default function AdminProductsPage() {
                           ))}
                         </div>
                       )}
+
+                      {product.duvet_cover_price &&
+                        Number(product.duvet_cover_price) > 0 && (
+                          <p className="mt-1 text-[11px] text-teal-800">
+                            Duvet Cover Add-on: ₹
+                            {Number(product.duvet_cover_price).toLocaleString(
+                              "en-IN"
+                            )}
+                          </p>
+                        )}
 
                       <p className="mt-1 text-[11px] text-[#817970]">
                         {product.is_active
