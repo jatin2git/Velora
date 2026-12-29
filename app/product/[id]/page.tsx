@@ -17,6 +17,11 @@ interface ComforterSetCard extends SetOption {
   includes: string[];
 }
 
+type ProductWithDuvet = Product & {
+  duvetCoverPrice?: number | null;
+  duvetCoverMrp?: number | null;
+};
+
 const DEFAULT_COMFORTER_SETS: ComforterSetCard[] = [
   {
     id: "only-comforter",
@@ -42,7 +47,8 @@ const DEFAULT_COMFORTER_SETS: ComforterSetCard[] = [
     id: "4pc-elastic",
     name: "4 Pc set- Elastic Bedsheet",
     subtitle: "Comforter + Fitted Sheet + 2 Pillow Covers",
-    highlight: "Fitted sheet grips the mattress · ₹600 more than the comforter alone",
+    highlight:
+      "Fitted sheet grips the mattress · ₹600 more than the comforter alone",
     perPiece: "₹499/pc · 4 pieces",
     price: 1999,
     mrp: 4500,
@@ -62,12 +68,62 @@ const DEFAULT_COMFORTER_SETS: ComforterSetCard[] = [
   },
 ];
 
+function mapOptionToCard(opt: SetOption): ComforterSetCard {
+  const idLower = String(opt.id || "").toLowerCase();
+  const nameLower = String(opt.name || "").toLowerCase();
+
+  let subtitle = opt.name;
+  let badge: string | undefined;
+  let badgeColor: string | undefined;
+  let includes: string[] = ["Comforter"];
+
+  if (nameLower.includes("6 pc") || idLower.includes("6pc")) {
+    includes = ["Comforter", "Bedsheet", "Pillow covers"];
+    subtitle =
+      nameLower.includes("complete") ||
+      nameLower.includes("fitted") ||
+      nameLower.includes("elastic")
+        ? "Comforter + Fitted Sheet + 4 Pillow Covers"
+        : "Comforter + Bedsheet + 4 Pillow Covers";
+    badge = "PREMIUM";
+    badgeColor = "bg-amber-100 text-amber-800";
+  } else if (nameLower.includes("4 pc") || idLower.includes("4pc")) {
+    includes = ["Comforter", "Bedsheet", "Pillow covers"];
+    if (nameLower.includes("elastic") || nameLower.includes("fitted") || idLower.includes("elastic")) {
+      subtitle = "Comforter + Fitted Sheet + 2 Pillow Covers";
+    } else {
+      subtitle = "Comforter + Bedsheet + 2 Pillow Covers";
+      badge = "POPULAR";
+      badgeColor = "bg-blue-100 text-blue-700";
+    }
+  } else if (
+    nameLower.includes("only") ||
+    idLower === "only-comforter"
+  ) {
+    subtitle = "1 Comforter only";
+  } else if (nameLower.includes("elastic") || nameLower.includes("fitted")) {
+    includes = ["Comforter", "Bedsheet", "Pillow covers"];
+    subtitle = "Comforter + Fitted Bedsheet + 2 Pillow Covers";
+  } else if (nameLower.includes("bedsheet")) {
+    includes = ["Comforter", "Bedsheet", "Pillow covers"];
+    subtitle = "Comforter + Bedsheet + 2 Pillow Covers";
+  }
+
+  return {
+    ...opt,
+    subtitle,
+    badge,
+    badgeColor,
+    includes,
+  };
+}
+
 export default function ProductPage() {
   const params = useParams();
   const router = useRouter();
   const { addToCart } = useCart();
 
-  const [product, setProduct] = useState<Product | null>(null);
+  const [product, setProduct] = useState<ProductWithDuvet | null>(null);
   const [selectedSet, setSelectedSet] = useState<ComforterSetCard | null>(null);
   const [selectedBedsheetOption, setSelectedBedsheetOption] =
     useState<SetOption | null>(null);
@@ -112,7 +168,7 @@ export default function ProductPage() {
       } else if (data) {
         const setOptions: SetOption[] = Array.isArray(data.set_options)
           ? data.set_options
-              .filter((option: any) => option && option.name)
+              .filter((option: any) => option && option.name && Number(option.price) > 0)
               .map((option: any, index: number) => ({
                 id: String(option.id || `opt-${index}`),
                 name: String(option.name),
@@ -121,7 +177,7 @@ export default function ProductPage() {
               }))
           : [];
 
-        const formattedProduct: Product = {
+        const formattedProduct: ProductWithDuvet = {
           id: Number(data.id),
           name: data.name,
           category: data.category,
@@ -129,6 +185,16 @@ export default function ProductPage() {
           images: data.images || (data.image ? [data.image] : []),
           price: Number(data.price || 0),
           mrp: data.mrp ? Number(data.mrp) : null,
+          duvetCoverPrice:
+            data.duvet_cover_price !== null &&
+            data.duvet_cover_price !== undefined
+              ? Number(data.duvet_cover_price)
+              : null,
+          duvetCoverMrp:
+            data.duvet_cover_mrp !== null &&
+            data.duvet_cover_mrp !== undefined
+              ? Number(data.duvet_cover_mrp)
+              : null,
           fabric: data.fabric || "",
           size: data.size || "",
           color: data.color || "",
@@ -139,6 +205,7 @@ export default function ProductPage() {
 
         setProduct(formattedProduct);
         setSelectedImageIndex(0);
+        setAddDuvetCover(false);
       } else {
         setProduct(null);
       }
@@ -159,29 +226,15 @@ export default function ProductPage() {
 
     if (isAC) {
       if (product.setOptions && product.setOptions.length > 0) {
-        const mappedFromDb: ComforterSetCard[] = product.setOptions.map(
-          (opt, idx) => {
-            const fallbackMatch =
-              DEFAULT_COMFORTER_SETS[idx] || DEFAULT_COMFORTER_SETS[0];
-            return {
-              ...opt,
-              subtitle: fallbackMatch.subtitle,
-              highlight: fallbackMatch.highlight,
-              perPiece: fallbackMatch.perPiece,
-              badge: fallbackMatch.badge,
-              badgeColor: fallbackMatch.badgeColor,
-              includes: fallbackMatch.includes,
-            };
-          }
-        );
+        const mappedFromDb: ComforterSetCard[] =
+          product.setOptions.map(mapOptionToCard);
         setSelectedSet(mappedFromDb[0]);
       } else {
-        setSelectedSet(DEFAULT_COMFORTER_SETS[0]);
+        setSelectedSet(null);
       }
       setSelectedBedsheetOption(null);
     } else {
       setSelectedSet(null);
-      // Optional style/size variants from DB (e.g., Normal, Fitted, Single)
       if (product.setOptions && product.setOptions.length > 0) {
         setSelectedBedsheetOption(product.setOptions[0]);
       } else {
@@ -268,38 +321,27 @@ export default function ProductPage() {
 
   const comforterOptionsList: ComforterSetCard[] =
     product.setOptions && product.setOptions.length > 0
-      ? product.setOptions.map((opt, idx) => {
-          const fallbackMatch =
-            DEFAULT_COMFORTER_SETS[idx] || DEFAULT_COMFORTER_SETS[0];
-          return {
-            ...opt,
-            subtitle: fallbackMatch.subtitle,
-            highlight: fallbackMatch.highlight,
-            perPiece: fallbackMatch.perPiece,
-            badge: fallbackMatch.badge,
-            badgeColor: fallbackMatch.badgeColor,
-            includes: fallbackMatch.includes,
-          };
-        })
-      : DEFAULT_COMFORTER_SETS;
+      ? product.setOptions.map(mapOptionToCard)
+      : [];
 
-  const duvetPrice = 599;
-  const duvetMrp = 999;
+  // Show Duvet Cover Add-on ONLY when admin panel has a price > 0 saved in Supabase
+  const duvetPrice = Number(product.duvetCoverPrice || 0);
+  const duvetMrp = Number(product.duvetCoverMrp || 0);
+  const showDuvetAddon = isACComforter && duvetPrice > 0;
 
-  // Dynamic Selling Price & MRP (uses selected style price if set > 0, else product base price)
   const sellingPrice = isACComforter
     ? Number(selectedSet?.price ?? product.price ?? 0) +
-      (addDuvetCover ? duvetPrice : 0)
+      (showDuvetAddon && addDuvetCover ? duvetPrice : 0)
     : selectedBedsheetOption && Number(selectedBedsheetOption.price) > 0
-    ? Number(selectedBedsheetOption.price)
-    : Number(product.price ?? 0);
+      ? Number(selectedBedsheetOption.price)
+      : Number(product.price ?? 0);
 
   const mrp = isACComforter
     ? Number(selectedSet?.mrp ?? product.mrp ?? 0) +
-      (addDuvetCover ? duvetMrp : 0)
+      (showDuvetAddon && addDuvetCover ? duvetMrp : 0)
     : selectedBedsheetOption && Number(selectedBedsheetOption.mrp) > 0
-    ? Number(selectedBedsheetOption.mrp)
-    : Number(product.mrp ?? 0);
+      ? Number(selectedBedsheetOption.mrp)
+      : Number(product.mrp ?? 0);
 
   const hasDiscount = mrp > sellingPrice && mrp > 0;
   const discountPercentage = hasDiscount
@@ -311,10 +353,14 @@ export default function ProductPage() {
   const buildCartOption = (): SetOption | undefined => {
     if (isACComforter && selectedSet) {
       return {
-        id: addDuvetCover ? `${selectedSet.id}-with-duvet` : selectedSet.id,
-        name: addDuvetCover
-          ? `${selectedSet.name} + Duvet Cover`
-          : selectedSet.name,
+        id:
+          showDuvetAddon && addDuvetCover
+            ? `${selectedSet.id}-with-duvet`
+            : selectedSet.id,
+        name:
+          showDuvetAddon && addDuvetCover
+            ? `${selectedSet.name} + Duvet Cover`
+            : selectedSet.name,
         price: sellingPrice,
         mrp: mrp,
       };
@@ -495,9 +541,7 @@ export default function ProductPage() {
             <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-3.5">
               <div className="group relative aspect-square w-full overflow-hidden rounded-2xl bg-[#EFECE6] border border-[#E5E0D6]">
                 <img
-                  src={
-                    productImages[selectedImageIndex] || productImages[0]
-                  }
+                  src={productImages[selectedImageIndex] || productImages[0]}
                   alt={`${product.name} - View ${selectedImageIndex + 1}`}
                   onClick={() =>
                     setZoomImage(
@@ -623,7 +667,6 @@ export default function ProductPage() {
 
               <hr className="border-[#E5E0D6]" />
 
-              {/* OPTIONAL STYLE BAR (Renders only if set_options are added for this product) */}
               {hasOptionalVariants && product.setOptions && (
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -920,7 +963,9 @@ export default function ProductPage() {
                 <p className="text-xs font-semibold text-stone-900">
                   Free Shipping
                 </p>
-                <p className="text-[11px] text-stone-500 mt-0.5">Across India</p>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  Across India
+                </p>
               </div>
               <div className="bg-white border border-stone-200/80 rounded-xl p-3.5 text-center">
                 <p className="text-xs font-semibold text-stone-900">
@@ -973,146 +1018,161 @@ export default function ProductPage() {
                 Inclusive of all taxes · Free shipping all over India
               </p>
 
-              {addDuvetCover && (
+              {showDuvetAddon && addDuvetCover && (
                 <p className="text-xs text-sky-800 font-medium pt-1">
-                  ❄ Includes winter duvet cover at ₹{duvetPrice} (₹{duvetMrp})
+                  ❄ Includes winter duvet cover at ₹{duvetPrice}
+                  {duvetMrp > duvetPrice ? ` (₹${duvetMrp})` : ""}
                 </p>
               )}
             </div>
 
-            <div className="space-y-2.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
-                STYLE:{" "}
-                <span className="font-semibold normal-case text-stone-900">
-                  {selectedSet?.name}
-                  {addDuvetCover ? " + Duvet Cover" : ""}
-                </span>
-              </p>
-
+            {comforterOptionsList.length > 0 && selectedSet && (
               <div className="space-y-2.5">
-                {comforterOptionsList.map((option) => {
-                  const isSelected = selectedSet?.id === option.id;
-                  return (
-                    <div
-                      key={option.id}
-                      onClick={() => {
-                        setSelectedSet(option);
-                        setAdded(false);
-                      }}
-                      className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex items-center justify-between gap-3 ${
-                        isSelected
-                          ? "border-blue-900 bg-blue-50/30 shadow-sm"
-                          : "border-stone-200 bg-white hover:border-stone-300"
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-sm text-stone-900">
-                            {option.name}
-                          </span>
-                          {option.badge && (
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${option.badgeColor}`}
-                            >
-                              {option.badge}
+                <p className="text-xs font-bold uppercase tracking-wider text-stone-700">
+                  STYLE:{" "}
+                  <span className="font-semibold normal-case text-stone-900">
+                    {selectedSet.name}
+                    {showDuvetAddon && addDuvetCover ? " + Duvet Cover" : ""}
+                  </span>
+                </p>
+
+                <div className="space-y-2.5">
+                  {comforterOptionsList.map((option) => {
+                    const isSelected = selectedSet.id === option.id;
+                    return (
+                      <div
+                        key={option.id}
+                        onClick={() => {
+                          setSelectedSet(option);
+                          setAdded(false);
+                        }}
+                        className={`cursor-pointer rounded-xl p-3.5 border-2 transition-all flex items-center justify-between gap-3 ${
+                          isSelected
+                            ? "border-blue-900 bg-blue-50/30 shadow-sm"
+                            : "border-stone-200 bg-white hover:border-stone-300"
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-sm text-stone-900">
+                              {option.name}
+                            </span>
+                            {option.badge && (
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${option.badgeColor}`}
+                              >
+                                {option.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-stone-600">
+                            {option.subtitle}
+                          </p>
+                          {option.highlight && (
+                            <p className="text-xs font-medium text-emerald-700">
+                              {option.highlight}
+                            </p>
+                          )}
+                          {option.perPiece && (
+                            <span className="inline-block text-[11px] bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">
+                              {option.perPiece}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-stone-600">
-                          {option.subtitle}
-                        </p>
-                        {option.highlight && (
-                          <p className="text-xs font-medium text-emerald-700">
-                            {option.highlight}
+
+                        <div className="text-right shrink-0">
+                          <p className="text-base font-bold text-stone-900">
+                            ₹{option.price.toLocaleString("en-IN")}
                           </p>
-                        )}
-                        {option.perPiece && (
-                          <span className="inline-block text-[11px] bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded">
-                            {option.perPiece}
-                          </span>
-                        )}
+                          {option.mrp > option.price && (
+                            <p className="text-xs text-stone-400 line-through">
+                              ₹{option.mrp.toLocaleString("en-IN")}
+                            </p>
+                          )}
+                        </div>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        <p className="text-base font-bold text-stone-900">
-                          ₹{option.price.toLocaleString("en-IN")}
-                        </p>
-                        {option.mrp > option.price && (
-                          <p className="text-xs text-stone-400 line-through">
-                            ₹{option.mrp.toLocaleString("en-IN")}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border-2 border-teal-700/70 bg-teal-50/40 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 bg-teal-800 text-white text-[10px] font-bold tracking-wider px-3 py-1 rounded-full">
-                  ❄ WINTER SPECIAL OFFER – COMPLETE YOUR BED
-                </span>
-                <span className="text-xs font-bold text-emerald-700">
-                  Save ₹400
-                </span>
-              </div>
-
-              <label className="flex items-center justify-between gap-3 cursor-pointer">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={addDuvetCover}
-                    onChange={(e) => setAddDuvetCover(e.target.checked)}
-                    className="w-5 h-5 rounded accent-teal-800 cursor-pointer"
-                  />
-                  <div>
-                    <p className="text-sm font-bold text-stone-900">
-                      Razai Cover / Duvet cover
-                    </p>
-                    <p className="text-xs text-stone-600">
-                      Add the matching Razai / Duvet Cover, same print as your
-                      comforter
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-base font-bold text-stone-900">₹599</p>
-                  <p className="text-xs text-stone-400 line-through">₹999</p>
-                </div>
-              </label>
-
-              <div className="pt-2 border-t border-teal-200/70">
-                <p className="text-[10px] font-bold tracking-wider uppercase text-stone-500 mb-1.5">
-                  YOUR BED INCLUDES
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    "Comforter",
-                    "Bedsheet",
-                    "Pillow covers",
-                    "Duvet cover",
-                  ].map((item) => {
-                    const included =
-                      selectedSet?.includes?.includes(item) ||
-                      (item === "Duvet cover" && addDuvetCover);
-                    return (
-                      <span
-                        key={item}
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 ${
-                          included
-                            ? "bg-teal-800 text-white"
-                            : "bg-white text-stone-500 border border-stone-200"
-                        }`}
-                      >
-                        {included ? "✓" : "+"} {item}
-                      </span>
                     );
                   })}
                 </div>
               </div>
-            </div>
+            )}
+
+            {showDuvetAddon && (
+              <div className="rounded-2xl border-2 border-teal-700/70 bg-teal-50/40 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 bg-teal-800 text-white text-[10px] font-bold tracking-wider px-3 py-1 rounded-full">
+                    ❄ WINTER SPECIAL OFFER – COMPLETE YOUR BED
+                  </span>
+                  {duvetMrp > duvetPrice && (
+                    <span className="text-xs font-bold text-emerald-700">
+                      Save ₹{duvetMrp - duvetPrice}
+                    </span>
+                  )}
+                </div>
+
+                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={addDuvetCover}
+                      onChange={(e) => setAddDuvetCover(e.target.checked)}
+                      className="w-5 h-5 rounded accent-teal-800 cursor-pointer"
+                    />
+                    <div>
+                      <p className="text-sm font-bold text-stone-900">
+                        Razai Cover / Duvet cover
+                      </p>
+                      <p className="text-xs text-stone-600">
+                        Add the matching Razai / Duvet Cover, same print as your
+                        comforter
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-base font-bold text-stone-900">
+                      ₹{duvetPrice.toLocaleString("en-IN")}
+                    </p>
+                    {duvetMrp > duvetPrice && (
+                      <p className="text-xs text-stone-400 line-through">
+                        ₹{duvetMrp.toLocaleString("en-IN")}
+                      </p>
+                    )}
+                  </div>
+                </label>
+
+                {selectedSet && (
+                  <div className="pt-2 border-t border-teal-200/70">
+                    <p className="text-[10px] font-bold tracking-wider uppercase text-stone-500 mb-1.5">
+                      YOUR BED INCLUDES
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        "Comforter",
+                        "Bedsheet",
+                        "Pillow covers",
+                        "Duvet cover",
+                      ].map((item) => {
+                        const included =
+                          selectedSet.includes.includes(item) ||
+                          (item === "Duvet cover" && addDuvetCover);
+                        return (
+                          <span
+                            key={item}
+                            className={`text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 ${
+                              included
+                                ? "bg-teal-800 text-white"
+                                : "bg-white text-stone-500 border border-stone-200"
+                            }`}
+                          >
+                            {included ? "✓" : "+"} {item}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2.5 pt-1">
               <div className="flex gap-3">
@@ -1139,18 +1199,16 @@ export default function ProductPage() {
                   onClick={handleAddToCart}
                   disabled={!canPurchase}
                   className={`flex-1 text-white font-bold text-sm py-3.5 px-6 rounded-xl shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                    added
-                      ? "bg-[#68765d]"
-                      : "bg-blue-700 hover:bg-blue-800"
+                    added ? "bg-[#68765d]" : "bg-blue-700 hover:bg-blue-800"
                   }`}
                 >
                   {!canPurchase
                     ? "Out of Stock"
                     : added
-                    ? "✓ Added to Cart"
-                    : `Add to Cart · ₹${(
-                        sellingPrice * quantity
-                      ).toLocaleString("en-IN")}`}
+                      ? "✓ Added to Cart"
+                      : `Add to Cart · ₹${(
+                          sellingPrice * quantity
+                        ).toLocaleString("en-IN")}`}
                 </button>
               </div>
 
